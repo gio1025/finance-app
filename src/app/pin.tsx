@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import PinPad from "../lib/PinPad";
 import { Palette, confirmChange, useBudget } from "../lib/budget";
 import { layout } from "../lib/theme";
-import { PIN_LENGTH, useLock } from "../lib/lock";
+import { useLock } from "../lib/lock";
 
 type Step = "current" | "new" | "confirm";
 
@@ -38,8 +38,13 @@ export default function PinScreen() {
           "Your entries will open without a PIN.",
           "Turn off",
           async () => {
-            await lock.removePin();
-            close();
+            try {
+              await lock.removePin();
+              close();
+            } catch (error) {
+              console.warn("Unable to turn off app lock.", error);
+              setError("Couldn't turn off app lock. Your PIN is still protecting the app.");
+            }
           }
         );
         return;
@@ -61,8 +66,15 @@ export default function PinScreen() {
       setError("PINs didn't match. Try again.");
       return;
     }
-    await lock.setPin(pin);
-    close();
+    try {
+      await lock.setPin(pin);
+      close();
+    } catch (error) {
+      console.warn("Unable to save app PIN.", error);
+      setError("Couldn't save your PIN securely. Try again.");
+      setFirst("");
+      setStep("new");
+    }
   };
 
   const copy: Record<Step, { title: string; subtitle: string }> = {
@@ -73,7 +85,10 @@ export default function PinScreen() {
           ? "Confirm it's you to turn off app lock"
           : "Enter your current PIN to continue",
     },
-    new: { title: "Create a PIN", subtitle: `Choose ${PIN_LENGTH} digits` },
+    new: {
+      title: "Create a PIN",
+      subtitle: `Choose ${lock.pinLength} digits`,
+    },
     confirm: { title: "Confirm your PIN", subtitle: "Enter it once more" },
   };
 
@@ -89,6 +104,7 @@ export default function PinScreen() {
           title={copy[step].title}
           subtitle={copy[step].subtitle}
           error={error}
+          pinLength={lock.pinLength}
           onComplete={onComplete}
         />
       </View>

@@ -54,6 +54,7 @@ function Root() {
           <Stack.Screen name="categories" options={{ presentation: "modal" }} />
           <Stack.Screen name="descriptions" options={{ presentation: "modal" }} />
           <Stack.Screen name="pin" options={{ presentation: "modal" }} />
+          <Stack.Screen name="lock-settings" options={{ presentation: "modal" }} />
         </Stack.Protected>
 
         {/* PUBLIC: only reachable while logged out */}

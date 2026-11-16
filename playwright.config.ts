@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? "http://127.0.0.1:8081";
+const port = Number(process.env.PLAYWRIGHT_PORT ?? 40000);
+const baseURL = process.env.PLAYWRIGHT_BASE_URL ?? `http://127.0.0.1:${port}`;
 const testAgainstRemoteSite = Boolean(process.env.PLAYWRIGHT_BASE_URL);
 
 export default defineConfig({
@@ -25,7 +26,7 @@ export default defineConfig({
   webServer: testAgainstRemoteSite
     ? undefined
     : {
-        command: "npx expo start --web --port 8081",
+        command: `npx expo start --web --port ${port}`,
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 180_000,

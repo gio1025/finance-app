@@ -14,14 +14,37 @@ import {
 import { AppState, Platform } from "react-native";
 import { useBudget } from "./budget";
 
-export const PIN_LENGTH = 4;
-const LOCK_AFTER_MS = 30_000; // ask for the PIN again after 30 seconds away
+export const DEFAULT_PIN_LENGTH: 4 | 6 = 4;
+export type PinLength = 4 | 6;
+export type LockAfterMs =
+  | 0
+  | 30_000
+  | 60_000
+  | 300_000
+  | 900_000
+  | 1_800_000
+  | 3_600_000;
+export type BiometricSecurity = "weak" | "strong";
+
+export const LOCK_AFTER_OPTIONS: { value: LockAfterMs; label: string }[] = [
+  { value: 0, label: "Immediately" },
+  { value: 30_000, label: "30 seconds" },
+  { value: 60_000, label: "1 minute" },
+  { value: 300_000, label: "5 minutes" },
+  { value: 900_000, label: "15 minutes" },
+  { value: 1_800_000, label: "30 minutes" },
+  { value: 3_600_000, label: "1 hour" },
+];
+
 const MAX_TRIES = 5;
 const COOLDOWN_MS = 30_000;
 
 const PIN_KEY = "budget-pin-v1";
 const BIO_KEY = "budget-lock-biometric-v1";
 const FAIL_KEY = "budget-lock-fails-v1"; // "count|until"
+const PIN_LENGTH_KEY = "budget-lock-pin-length-v1";
+const LOCK_AFTER_KEY = "budget-lock-after-ms-v1";
+const BIO_SECURITY_KEY = "budget-lock-biometric-security-v1";
 
 // The PIN lives in the phone's secure storage (the browser preview falls back to normal storage)
 const secureGet = (k: string) =>
@@ -44,17 +67,24 @@ async function hasBiometrics() {
   }
 }
 
-async function authenticate(promptMessage: string) {
-  if (Platform.OS === "web") return false;
+async function authenticate(
+  promptMessage: string,
+  securityLevel: BiometricSecurity = "weak"
+) {
+  if (Platform.OS === "web") return { success: false, error: "not_available" };
   try {
     const r = await LocalAuthentication.authenticateAsync({
       promptMessage,
       cancelLabel: "Cancel",
       disableDeviceFallback: true,
+      // "strong" on Android requires a Class 3 biometric (fingerprint/face) and blocks weaker
+      // sensors plus the device PIN/pattern fallback. Accepted but not enforced on iOS.
+      biometricsSecurityLevel: securityLevel,
     });
-    return r.success;
-  } catch {
-    return false;
+    return r.success ? { success: true } : { success: false, error: r.error };
+  } catch (error) {
+    console.warn("Biometric authentication failed to start.", error);
+    return { success: false, error: "unknown" };
   }
 }
 
@@ -68,6 +98,9 @@ type LockValue = {
   biometricAvailable: boolean;
   biometricEnabled: boolean;
   lockedOutUntil: number; // ms timestamp, 0 if none
+  pinLength: PinLength;
+  lockAfterMs: LockAfterMs;
+  biometricSecurityLevel: BiometricSecurity;
   verifyPin: (pin: string) => Promise<VerifyResult>;
   setPin: (pin: string) => Promise<void>;
   removePin: () => Promise<void>;
@@ -75,6 +108,9 @@ type LockValue = {
   setBiometricEnabled: (on: boolean) => Promise<boolean>;
   unlockWithBiometrics: () => Promise<boolean>;
   eraseAndUnlock: () => Promise<void>;
+  setPinLength: (length: PinLength) => Promise<boolean>;
+  setLockAfterMs: (ms: LockAfterMs) => Promise<void>;
+  setBiometricSecurityLevel: (level: BiometricSecurity) => Promise<void>;
 };
 
 const LockContext = createContext<LockValue | null>(null);
@@ -94,6 +130,9 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricEnabled, setBiometricEnabledState] = useState(false);
   const [lockedOutUntil, setLockedOutUntil] = useState(0);
+  const [pinLength, setPinLengthState] = useState<PinLength>(DEFAULT_PIN_LENGTH);
+  const [lockAfterMs, setLockAfterMsState] = useState<LockAfterMs>(30_000);
+  const [bioSecurity, setBioSecurityState] = useState<BiometricSecurity>("weak");
 
   const enabledRef = useRef(false);
   const failsRef = useRef(0);
@@ -104,16 +143,23 @@ export function LockProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const [pin, bio, fails] = await Promise.all([
+        const [pin, bio, fails, rawLen, rawAfter, rawSec] = await Promise.all([
           secureGet(PIN_KEY).catch(() => null),
           AsyncStorage.getItem(BIO_KEY).catch(() => null),
           secureGet(FAIL_KEY).catch(() => null),
+          AsyncStorage.getItem(PIN_LENGTH_KEY).catch(() => null),
+          AsyncStorage.getItem(LOCK_AFTER_KEY).catch(() => null),
+          AsyncStorage.getItem(BIO_SECURITY_KEY).catch(() => null),
         ]);
         const has = !!pin;
         enabledRef.current = has;
         setEnabled(has);
         setLocked(has);
         setBiometricEnabledState(has && bio === "1");
+        if (rawLen === "4" || rawLen === "6") setPinLengthState(Number(rawLen) as PinLength);
+        if (rawAfter && LOCK_AFTER_OPTIONS.some((o) => o.value === Number(rawAfter)))
+          setLockAfterMsState(Number(rawAfter) as LockAfterMs);
+        if (rawSec === "weak" || rawSec === "strong") setBioSecurityState(rawSec);
         if (fails) {
           const [c, u] = fails.split("|").map(Number);
           failsRef.current = c || 0;
@@ -133,13 +179,14 @@ export function LockProvider({ children }: { children: ReactNode }) {
       setInactive(state !== "active");
       if (state === "background") leftAt.current = Date.now();
       if (state === "active") {
+        void hasBiometrics().then(setBiometricAvailable);
         const away = leftAt.current ? Date.now() - leftAt.current : 0;
         leftAt.current = null;
-        if (enabledRef.current && away > LOCK_AFTER_MS) setLocked(true);
+        if (enabledRef.current && away > lockAfterMs) setLocked(true);
       }
     });
     return () => sub.remove();
-  }, []);
+  }, [lockAfterMs]);
 
   const saveFails = useCallback((count: number, until: number) => {
     failsRef.current = count;
@@ -194,9 +241,12 @@ export function LockProvider({ children }: { children: ReactNode }) {
   );
 
   const removePin = useCallback(async () => {
-    await secureDel(PIN_KEY).catch(() => {});
+    // Keep the lock active if secure storage cannot remove the PIN.
+    await secureDel(PIN_KEY);
     await secureDel(FAIL_KEY).catch(() => {});
-    AsyncStorage.removeItem(BIO_KEY).catch(() => {});
+    await AsyncStorage.removeItem(BIO_KEY).catch((error: unknown) => {
+      console.warn("Unable to remove the biometric preference.", error);
+    });
     failsRef.current = 0;
     untilRef.current = 0;
     enabledRef.current = false;
@@ -210,26 +260,68 @@ export function LockProvider({ children }: { children: ReactNode }) {
 
   const setBiometricEnabled = useCallback(async (on: boolean) => {
     if (on) {
-      const ok = await authenticate("Confirm to turn on biometric unlock");
-      if (!ok) return false;
+      if (!enabled || !biometricAvailable) return false;
+      const attempt = await authenticate(
+        "Confirm to turn on biometric unlock",
+        bioSecurity
+      );
+      if (!attempt.success) return false;
     }
-    setBiometricEnabledState(on);
-    AsyncStorage.setItem(BIO_KEY, on ? "1" : "0").catch(() => {});
-    return true;
-  }, []);
+    try {
+      await AsyncStorage.setItem(BIO_KEY, on ? "1" : "0");
+      setBiometricEnabledState(on);
+      return true;
+    } catch (error) {
+      console.warn("Unable to save biometric unlock preference.", error);
+      return false;
+    }
+  }, [enabled, biometricAvailable, bioSecurity]);
 
   const unlockWithBiometrics = useCallback(async () => {
-    if (!biometricEnabled) return false;
-    const ok = await authenticate("Unlock your budget");
-    if (ok) setLocked(false);
-    return ok;
-  }, [biometricEnabled]);
+    if (!biometricEnabled || !biometricAvailable) return false;
+    const attempt = await authenticate("Unlock your budget", bioSecurity);
+    if (attempt.success) setLocked(false);
+    return attempt.success;
+  }, [biometricEnabled, biometricAvailable, bioSecurity]);
 
   // Forgot the PIN: the only way back in is to erase the entries on this device
   const eraseAndUnlock = useCallback(async () => {
     clearAll();
     await removePin();
   }, [clearAll, removePin]);
+
+  const setPinLength = useCallback(
+    async (length: PinLength) => {
+      if (length === pinLength) return false;
+      await AsyncStorage.setItem(PIN_LENGTH_KEY, String(length));
+      setPinLengthState(length);
+      // A PIN of the old length no longer matches entries of the new length, so clear it.
+      if (enabled) {
+        await removePin();
+        return true; // the PIN was cleared
+      }
+      return false;
+    },
+    [enabled, pinLength, removePin]
+  );
+
+  const setLockAfterMs = useCallback(
+    async (ms: LockAfterMs) => {
+      if (ms === lockAfterMs) return;
+      await AsyncStorage.setItem(LOCK_AFTER_KEY, String(ms));
+      setLockAfterMsState(ms);
+    },
+    [lockAfterMs]
+  );
+
+  const setBiometricSecurityLevel = useCallback(
+    async (level: BiometricSecurity) => {
+      if (level === bioSecurity) return;
+      await AsyncStorage.setItem(BIO_SECURITY_KEY, level);
+      setBioSecurityState(level);
+    },
+    [bioSecurity]
+  );
 
   const value = useMemo<LockValue>(
     () => ({
@@ -240,6 +332,9 @@ export function LockProvider({ children }: { children: ReactNode }) {
       biometricAvailable,
       biometricEnabled,
       lockedOutUntil,
+      pinLength,
+      lockAfterMs,
+      biometricSecurityLevel: bioSecurity,
       verifyPin,
       setPin,
       removePin,
@@ -247,6 +342,9 @@ export function LockProvider({ children }: { children: ReactNode }) {
       setBiometricEnabled,
       unlockWithBiometrics,
       eraseAndUnlock,
+      setPinLength,
+      setLockAfterMs,
+      setBiometricSecurityLevel,
     }),
     [
       ready,
@@ -256,6 +354,9 @@ export function LockProvider({ children }: { children: ReactNode }) {
       biometricAvailable,
       biometricEnabled,
       lockedOutUntil,
+      pinLength,
+      lockAfterMs,
+      bioSecurity,
       verifyPin,
       setPin,
       removePin,
@@ -263,6 +364,9 @@ export function LockProvider({ children }: { children: ReactNode }) {
       setBiometricEnabled,
       unlockWithBiometrics,
       eraseAndUnlock,
+      setPinLength,
+      setLockAfterMs,
+      setBiometricSecurityLevel,
     ]
   );
 

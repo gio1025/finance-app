@@ -37,6 +37,7 @@ import type {
   SavedDescriptionType,
 } from "../../lib/budget";
 import SecurityCard from "../../lib/SecurityCard";
+import { useLock } from "../../lib/lock";
 import { NavItem, useNavigationPreferences } from "../../lib/navigationPreferences";
 import { layout, SCREEN_INSET } from "../../lib/theme";
 import { PageHeader } from "../../lib/ui";
@@ -79,6 +80,7 @@ export default function Settings() {
   const s = useMemo(() => makeStyles(C), [C]);
   const router = useRouter();
   const { user, signOut } = useAuth();
+  const lock = useLock();
   const { order: navOrder, move: moveNavItem } = useNavigationPreferences();
   const { width } = useWindowDimensions();
   const desktop = Platform.OS === "web" && width >= layout.desktopBreakpoint;
@@ -244,19 +246,23 @@ export default function Settings() {
           <View style={s.card}>
             <Text style={s.cardTitle}>Guest mode</Text>
             <Text style={s.note}>This guest budget exists only for this session and cannot be saved to an account.</Text>
-            <Pressable
-              style={s.guestLogout}
-              onPress={() => confirmChange(
-                "Log out of guest mode?",
-                "Your temporary guest budget will be deleted when you log out.",
-                "Log out",
-                () => { void signOut(); }
-              )}
-              accessibilityRole="button"
-            >
-              <Ionicons name="log-out-outline" size={19} color={C.ink} />
-              <Text style={s.guestLogoutText}>Log out</Text>
-            </Pressable>
+            {lock.enabled ? (
+              <Text style={s.note}>Turn off app lock before logging out.</Text>
+            ) : (
+              <Pressable
+                style={s.guestLogout}
+                onPress={() => confirmChange(
+                  "Log out of guest mode?",
+                  "Your temporary guest budget will be deleted when you log out.",
+                  "Log out",
+                  () => { if (!lock.enabled) void signOut(); }
+                )}
+                accessibilityRole="button"
+              >
+                <Ionicons name="log-out-outline" size={19} color={C.ink} />
+                <Text style={s.guestLogoutText}>Log out</Text>
+              </Pressable>
+            )}
           </View>
         )}
 

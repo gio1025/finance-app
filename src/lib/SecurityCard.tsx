@@ -3,7 +3,7 @@ import { useRouter } from "expo-router";
 import { useMemo } from "react";
 import { Platform, Pressable, StyleSheet, Switch, Text, View } from "react-native";
 import { Palette, confirmChange, notify, useBudget } from "./budget";
-import { useLock } from "./lock";
+import { useLock, LOCK_AFTER_OPTIONS } from "./lock";
 
 export default function SecurityCard() {
   const { colors: C } = useBudget();
@@ -12,6 +12,9 @@ export default function SecurityCard() {
   const s = useMemo(() => makeStyles(C), [C]);
 
   const bioLabel = Platform.OS === "ios" ? "Face ID or Touch ID" : "Fingerprint or face unlock";
+  const biometricHelp = Platform.OS === "web"
+    ? "Biometric unlock is available in the mobile app."
+    : "Set up Face ID or fingerprint in your device settings first.";
 
   const toggleLock = () =>
     router.push({ pathname: "/pin", params: { mode: lock.enabled ? "disable" : "setup" } });
@@ -28,7 +31,7 @@ export default function SecurityCard() {
         if (!ok) {
           notify(
             "Couldn't turn it on",
-            "Biometric unlock isn't available here. In Expo Go on iPhone, Face ID isn't supported; it works in a full build. Your PIN still works."
+              "Biometric confirmation failed or couldn't be saved. Check that biometrics are enrolled and try again. On iPhone, Face ID requires an installed development or production build, not Expo Go. Your PIN still works."
           );
         }
       }
@@ -47,7 +50,7 @@ export default function SecurityCard() {
         </View>
         <View style={{ flex: 1 }}>
           <Text style={s.label}>App lock</Text>
-          <Text style={s.sub}>Ask for a PIN when the app opens</Text>
+          <Text style={s.sub}>Lock on reopen or after 30 seconds away</Text>
         </View>
         <Switch
           value={lock.enabled}
@@ -81,7 +84,7 @@ export default function SecurityCard() {
               <Text style={s.sub}>
                 {lock.biometricAvailable
                   ? "Your PIN always works too"
-                  : "Not set up on this device"}
+                  : biometricHelp}
               </Text>
             </View>
             <Switch
@@ -93,6 +96,55 @@ export default function SecurityCard() {
               accessibilityLabel="Biometric unlock"
             />
           </View>
+
+          <Pressable
+            style={[s.row, s.rowBorder]}
+            onPress={() => router.push("/lock-settings")}
+            accessibilityRole="button"
+          >
+            <View style={s.icon}>
+              <Ionicons name="timer-outline" size={20} color={C.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.label, { flex: 1 }]}>Auto-lock after</Text>
+              <Text style={s.sub}>
+                {LOCK_AFTER_OPTIONS.find((o) => o.value === lock.lockAfterMs)?.label}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={C.muted} />
+          </Pressable>
+
+          <Pressable
+            style={[s.row, s.rowBorder]}
+            onPress={() => router.push("/lock-settings")}
+            accessibilityRole="button"
+          >
+            <View style={s.icon}>
+              <Ionicons name="key-outline" size={20} color={C.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.label, { flex: 1 }]}>PIN length</Text>
+              <Text style={s.sub}>{`${lock.pinLength} digits`}</Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={C.muted} />
+          </Pressable>
+
+          <Pressable
+            style={[s.row, s.rowBorder]}
+            onPress={() => router.push("/lock-settings")}
+            accessibilityRole="button"
+          >
+            <View style={s.icon}>
+              <Ionicons name="shield-outline" size={20} color={C.ink} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Text style={[s.label, { flex: 1 }]}>Biometric security</Text>
+              <Text style={s.sub}>
+                {lock.biometricSecurityLevel === "strong" ? "Maximum" : "Convenience"}
+              </Text>
+            </View>
+            <Ionicons name="chevron-forward" size={20} color={C.muted} />
+          </Pressable>
         </>
       )}
 

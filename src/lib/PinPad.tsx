@@ -2,13 +2,15 @@ import { Ionicons } from "@expo/vector-icons";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 import { Palette, useBudget } from "./budget";
-import { PIN_LENGTH } from "./lock";
+import { DEFAULT_PIN_LENGTH } from "./lock";
 
 type Props = {
   title: string;
   subtitle?: string;
   error?: string;
   disabled?: boolean;
+  biometricDisabled?: boolean;
+  pinLength?: number;
   onComplete: (pin: string) => void;
   onBiometric?: () => void;
   footer?: ReactNode;
@@ -26,6 +28,8 @@ export default function PinPad({
   subtitle,
   error,
   disabled,
+  biometricDisabled,
+  pinLength = DEFAULT_PIN_LENGTH,
   onComplete,
   onBiometric,
   footer,
@@ -47,10 +51,10 @@ export default function PinPad({
   }, [error, shake]);
 
   const press = (d: string) => {
-    if (disabled || pin.length >= PIN_LENGTH) return;
+    if (disabled || pin.length >= pinLength) return;
     const next = pin + d;
     setPin(next);
-    if (next.length === PIN_LENGTH) {
+    if (next.length === pinLength) {
       setTimeout(() => setPin(""), 150);
       onComplete(next);
     }
@@ -66,7 +70,7 @@ export default function PinPad({
       {!!subtitle && <Text style={s.subtitle}>{subtitle}</Text>}
 
       <Animated.View style={[s.dots, { transform: [{ translateX: shake }] }]}>
-        {Array.from({ length: PIN_LENGTH }, (_, i) => (
+        {Array.from({ length: pinLength }, (_, i) => (
           <View key={i} style={[s.dot, i < pin.length && s.dotFilled]} />
         ))}
       </Animated.View>
@@ -83,8 +87,9 @@ export default function PinPad({
                 return onBiometric ? (
                   <Pressable
                     key={k}
-                    style={s.key}
+                    style={[s.key, biometricDisabled && s.disabledKey]}
                     onPress={onBiometric}
+                    disabled={biometricDisabled}
                     accessibilityRole="button"
                     accessibilityLabel="Unlock with biometrics"
                   >
@@ -164,6 +169,7 @@ const makeStyles = (C: Palette) =>
       alignItems: "center",
       justifyContent: "center",
     },
+    disabledKey: { opacity: 0.55 },
     keyPlain: {
       width: SIZE,
       height: SIZE,

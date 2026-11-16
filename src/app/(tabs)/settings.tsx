@@ -38,7 +38,7 @@ import type {
 } from "../../lib/budget";
 import SecurityCard from "../../lib/SecurityCard";
 import { NavItem, useNavigationPreferences } from "../../lib/navigationPreferences";
-import { SCREEN_INSET } from "../../lib/theme";
+import { layout, SCREEN_INSET } from "../../lib/theme";
 import { PageHeader } from "../../lib/ui";
 
 const THEMES = [
@@ -81,7 +81,7 @@ export default function Settings() {
   const { user, signOut } = useAuth();
   const { order: navOrder, move: moveNavItem } = useNavigationPreferences();
   const { width } = useWindowDimensions();
-  const desktop = Platform.OS === "web" && width >= 900;
+  const desktop = Platform.OS === "web" && width >= layout.desktopBreakpoint;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [entryPickerOpen, setEntryPickerOpen] = useState(false);
@@ -230,7 +230,7 @@ export default function Settings() {
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={[s.scroll, desktop && s.desktopScroll, {
           paddingHorizontal: SCREEN_INSET,
-          paddingTop: 24,
+          paddingTop: layout.pageTop,
           paddingBottom: 40,
         }]}
       >
@@ -922,8 +922,8 @@ const makeStyles = (C: Palette) => {
   return StyleSheet.create({
     screen: { flex: 1, backgroundColor: C.bg },
     scroll: { width: "100%" },
-    desktopScroll: { maxWidth: 880, alignSelf: "center" },
-    pageHeader: { marginBottom: 20 },
+    desktopScroll: { maxWidth: layout.contentMaxWidth, alignSelf: "center" },
+    pageHeader: { marginBottom: layout.pageSectionGap },
     card: {
       backgroundColor: C.card,
       borderRadius: 20,
@@ -1124,7 +1124,7 @@ const makeStyles = (C: Palette) => {
     desktopModalBackdrop: { justifyContent: "center", alignItems: "center", padding: 24 },
     desktopModalSheet: {
       width: "100%",
-      maxWidth: 560,
+      maxWidth: layout.dialogMaxWidth,
       maxHeight: "85%",
       alignSelf: "center",
       borderRadius: 24,

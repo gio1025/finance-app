@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { SavedDescription, SavedDescriptionType } from "../lib/budget";
 import { Palette, confirmAction, useBudget } from "../lib/budget";
-import { SCREEN_INSET } from "../lib/theme";
+import { layout, SCREEN_INSET } from "../lib/theme";
 import { EmptyState, PageHeader } from "../lib/ui";
 
 export default function Descriptions() {
@@ -210,10 +210,10 @@ const makeStyles = (C: Palette) =>
     screen: { flex: 1, backgroundColor: C.canvas },
     content: {
       width: "100%",
-      maxWidth: 760,
+      maxWidth: layout.readingMaxWidth,
       alignSelf: "center",
       paddingHorizontal: SCREEN_INSET,
-      paddingTop: 24,
+      paddingTop: layout.pageTop,
       paddingBottom: 40,
     },
     header: { marginBottom: 24 },

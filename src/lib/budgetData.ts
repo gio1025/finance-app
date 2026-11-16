@@ -101,14 +101,115 @@ async function writeRows(userId: string, snapshot: BudgetSnapshot) {
   );
 }
 
-export async function syncBudgetData(userId: string, snapshot: BudgetSnapshot) {
-  const client = requireSupabase();
-  const { error: settingsError } = await client
-    .from("user_settings")
-    .upsert({ user_id: userId, currency: snapshot.currency }, { onConflict: "user_id" });
-  if (settingsError) throw settingsError;
+function hasChanged<T extends { id: string }>(before: T, after: T) {
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+  for (const key of keys) {
+    if ((before as Record<string, unknown>)[key] !== (after as Record<string, unknown>)[key]) {
+      return true;
+    }
+  }
+  return false;
+}
 
-  await writeRows(userId, snapshot);
+async function syncChangedRows<T extends { id: string }>(
+  userId: string,
+  table: "budget_entries" | "budget_tags" | "budget_recurring" | "budget_descriptions",
+  before: T[],
+  after: T[],
+  toRow: (item: T) => Record<string, string | number | null>
+) {
+  const client = requireSupabase();
+  const afterById = new Map(after.map((item) => [item.id, item]));
+  const deletedIds = before.filter((item) => !afterById.has(item.id)).map((item) => item.id);
+  if (deletedIds.length) {
+    const { error } = await client.from(table).delete().eq("user_id", userId).in("id", deletedIds);
+    if (error) throw error;
+  }
+
+  const beforeById = new Map(before.map((item) => [item.id, item]));
+  const newRows = after.filter((item) => !beforeById.has(item.id)).map(toRow);
+  if (newRows.length) {
+    const { error } = await client.from(table).insert(newRows);
+    if (error) throw error;
+  }
+
+  // Updates must never upsert. If another session deleted this row, an upsert
+  // would silently recreate it from this session's stale copy.
+  for (const item of after) {
+    const previous = beforeById.get(item.id);
+    if (!previous || !hasChanged(previous, item)) continue;
+    const updates = toRow(item);
+    delete updates.user_id;
+    delete updates.id;
+    const { error } = await client.from(table).update(updates).eq("user_id", userId).eq("id", item.id);
+    if (error) throw error;
+  }
+}
+
+export async function syncBudgetData(
+  userId: string,
+  previous: BudgetSnapshot,
+  snapshot: BudgetSnapshot
+) {
+  const client = requireSupabase();
+  if (previous.currency !== snapshot.currency) {
+    const { error } = await client
+      .from("user_settings")
+      .upsert({ user_id: userId, currency: snapshot.currency }, { onConflict: "user_id" });
+    if (error) throw error;
+  }
+
+  await syncChangedRows(userId, "budget_entries", previous.entries, snapshot.entries, (entry) => ({
+    id: entry.id,
+    user_id: userId,
+    type: entry.type,
+    title: entry.title,
+    amount: entry.amount,
+    created_at: entry.createdAt,
+    date: entry.date ?? new Date(entry.createdAt).toISOString().slice(0, 10),
+    time: entry.time ?? null,
+    tag_id: entry.tagId ?? null,
+    recurring_id: entry.recurringId ?? null,
+  }));
+  await syncChangedRows(
+    userId,
+    "budget_recurring",
+    previous.recurringRules,
+    snapshot.recurringRules,
+    (rule) => ({
+      id: rule.id,
+      user_id: userId,
+      source_entry_id: rule.sourceEntryId,
+      type: rule.type,
+      title: rule.title,
+      amount: rule.amount,
+      tag_id: rule.tagId ?? null,
+      time: rule.time,
+      frequency: rule.frequency,
+      start_date: rule.startDate,
+      next_date: rule.nextDate,
+      end_date: rule.endDate ?? null,
+    })
+  );
+  await syncChangedRows(userId, "budget_tags", previous.tags, snapshot.tags, (tag) => ({
+    id: tag.id,
+    user_id: userId,
+    name: tag.name,
+    color: tag.color,
+    kind: tag.kind,
+  }));
+  await syncChangedRows(
+    userId,
+    "budget_descriptions",
+    previous.savedDescriptions,
+    snapshot.savedDescriptions,
+    (description) => ({
+      id: description.id,
+      user_id: userId,
+      name: description.name,
+      description_type: description.type,
+    })
+  );
 }
 
 export async function loadBudgetData(

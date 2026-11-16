@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { ReactNode, useMemo, useRef, useState } from "react";
 import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Palette, isValidDate, isValidTime, pad, showDate, toDateStr, useBudget } from "./budget";
+import { layout } from "./theme";
 
 type Styles = ReturnType<typeof makeStyles>;
 
@@ -39,7 +40,7 @@ function Sheet({
   children: ReactNode;
 }) {
   const { width } = useWindowDimensions();
-  const centered = width >= 700;
+  const centered = width >= layout.tabletBreakpoint;
 
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
@@ -404,7 +405,7 @@ const makeStyles = (C: Palette) =>
     },
     centeredSheet: {
       width: "100%",
-      maxWidth: 420,
+      maxWidth: layout.dialogMaxWidth,
       borderRadius: 24,
       paddingBottom: 24,
     },

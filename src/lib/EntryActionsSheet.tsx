@@ -2,7 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMemo } from "react";
 import { Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Entry, Palette, useBudget } from "./budget";
-import { radius } from "./theme";
+import { layout, radius } from "./theme";
 
 type Props = {
   visible: boolean;
@@ -28,7 +28,7 @@ export default function EntryActionsSheet({
   const { colors: C } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
   const { width } = useWindowDimensions();
-  const desktop = Platform.OS === "web" && width >= 768;
+  const desktop = Platform.OS === "web" && width >= layout.tabletBreakpoint;
   if (!entry) return null;
 
   const title = entry.title.trim() || (entry.type === "income" ? "Income" : "Expense");
@@ -110,7 +110,7 @@ const makeStyles = (C: Palette) =>
     },
     desktopSheet: {
       width: "100%",
-      maxWidth: 480,
+      maxWidth: layout.dialogMaxWidth,
       borderRadius: 24,
       paddingBottom: 20,
     },

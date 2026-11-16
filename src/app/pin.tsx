@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import PinPad from "../lib/PinPad";
 import { Palette, confirmChange, useBudget } from "../lib/budget";
+import { layout } from "../lib/theme";
 import { PIN_LENGTH, useLock } from "../lib/lock";
 
 type Step = "current" | "new" | "confirm";
@@ -98,7 +99,7 @@ export default function PinScreen() {
 const makeStyles = (C: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: C.bg },
-    top: { alignItems: "flex-end", paddingHorizontal: 20, paddingTop: 16 },
+    top: { alignItems: "flex-end", paddingHorizontal: 20, paddingTop: layout.pageTop },
     cancel: { fontSize: 17, fontWeight: "700", color: C.ink },
     center: { flex: 1, alignItems: "center", justifyContent: "center", padding: 24 },
   });

@@ -22,7 +22,7 @@ import {
   confirmChange,
   useBudget,
 } from "../lib/budget";
-import { SCREEN_INSET } from "../lib/theme";
+import { layout, SCREEN_INSET } from "../lib/theme";
 import { PageHeader } from "../lib/ui";
 
 type Draft = { id: string | null; name: string; kind: Tag["kind"]; color: string };
@@ -32,7 +32,7 @@ export default function Categories() {
   const { tags, entries, addTag, updateTag, deleteTag, colors: C, isDark } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
   const { width } = useWindowDimensions();
-  const desktop = Platform.OS === "web" && width >= 768;
+  const desktop = Platform.OS === "web" && width >= layout.desktopBreakpoint;
   const [kind, setKind] = useState<Tag["kind"]>("expense");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [error, setError] = useState("");
@@ -361,13 +361,13 @@ export default function Categories() {
 const makeStyles = (C: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: C.bg },
-    desktopContent: { width: "100%", maxWidth: 760, alignSelf: "center" },
+    desktopContent: { width: "100%", maxWidth: layout.contentMaxWidth, alignSelf: "center" },
     top: {
       paddingHorizontal: SCREEN_INSET,
-      paddingTop: 16,
+      paddingTop: layout.pageTop,
       paddingBottom: 12,
     },
-    pageHeader: { alignItems: "center" },
+    pageHeader: { alignItems: "flex-start" },
     doneButton: {
       minWidth: 76,
       minHeight: 44,

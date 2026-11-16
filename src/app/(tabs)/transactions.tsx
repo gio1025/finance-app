@@ -18,7 +18,7 @@ import RecurringEntrySheet from "../../lib/RecurringEntrySheet";
 import ActivityFilters from "../../lib/ActivityFilters";
 import type { DatePreset } from "../../lib/ActivityFilters";
 import { Entry, Palette, entryDate, toDateStr, useBudget } from "../../lib/budget";
-import { SCREEN_INSET } from "../../lib/theme";
+import { layout, SCREEN_INSET } from "../../lib/theme";
 import {
   EmptyState,
   PageHeader,
@@ -283,13 +283,13 @@ const makeStyles = (C: Palette) =>
     listContainer: {
       flex: 1,
       width: "100%",
-      maxWidth: 1120,
+      maxWidth: layout.contentMaxWidth,
       alignSelf: "center",
     },
     list: { flex: 1 },
     inset: { paddingHorizontal: SCREEN_INSET },
-    header: { paddingHorizontal: SCREEN_INSET, paddingTop: 20 },
-    pageHeader: { marginBottom: 24 },
+    header: { paddingHorizontal: SCREEN_INSET, paddingTop: layout.pageTop },
+    pageHeader: { marginBottom: layout.pageSectionGap },
     sectionHead: { marginBottom: 16 },
     addButton: {
       minHeight: 40,

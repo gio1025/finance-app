@@ -13,6 +13,17 @@ export const space = {
 } as const;
 export const SCREEN_INSET = 24;
 export const radius = { control: 12, card: 16 } as const;
+export const layout = {
+  desktopBreakpoint: 900,
+  tabletBreakpoint: 768,
+  contentMaxWidth: 1120,
+  readingMaxWidth: 760,
+  formMaxWidth: 720,
+  authMaxWidth: 520,
+  dialogMaxWidth: 560,
+  pageTop: 24,
+  pageSectionGap: 24,
+} as const;
 
 const t = (s: TextStyle): TextStyle => s;
 

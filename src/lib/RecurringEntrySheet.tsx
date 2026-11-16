@@ -13,7 +13,7 @@ import {
 import { DateField } from "./Pickers";
 import { Entry, Palette, RecurringFrequency, showDate, toDateStr, useBudget } from "./budget";
 import { firstRecurringDate } from "./recurrence";
-import { radius } from "./theme";
+import { layout, radius } from "./theme";
 
 const frequencies: { value: RecurringFrequency; label: string }[] = [
   { value: "daily", label: "Daily" },
@@ -44,7 +44,7 @@ export default function RecurringEntrySheet({
   const { colors: C, money } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
   const { width } = useWindowDimensions();
-  const desktop = Platform.OS === "web" && width >= 768;
+  const desktop = Platform.OS === "web" && width >= layout.tabletBreakpoint;
   const [frequency, setFrequency] = useState<RecurringFrequency>(initialFrequency);
   const [endDate, setEndDate] = useState<string | undefined>(initialEndDate);
   const startDate = entry.date ?? toDateStr(new Date(entry.createdAt));
@@ -188,7 +188,7 @@ const makeStyles = (C: Palette) =>
     },
     desktopSheet: {
       width: "100%",
-      maxWidth: 520,
+      maxWidth: layout.dialogMaxWidth,
       maxHeight: "90%",
       alignSelf: "center",
       borderRadius: 24,

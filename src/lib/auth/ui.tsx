@@ -17,6 +17,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Palette, useBudget } from "../budget";
 import { BrandLockup } from "../Brand";
+import { layout } from "../theme";
 import { SocialProvider } from "./types";
 import { passwordRules, passwordStrength } from "./validation";
 
@@ -38,7 +39,7 @@ export function AuthScreen({
   const { colors: C } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
   const { width } = useWindowDimensions();
-  const desktop = Platform.OS === "web" && width >= 768;
+  const desktop = Platform.OS === "web" && width >= layout.desktopBreakpoint;
   return (
     <SafeAreaView style={s.screen}>
       <KeyboardAvoidingView
@@ -275,7 +276,7 @@ const makeStyles = (C: Palette) =>
     desktopScroll: { justifyContent: "center" },
     content: { width: "100%" },
     desktopContent: {
-      maxWidth: 520,
+      maxWidth: layout.authMaxWidth,
       alignSelf: "center",
       backgroundColor: C.card,
       borderRadius: 24,

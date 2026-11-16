@@ -14,7 +14,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BrandMark } from "../lib/Brand";
 import { Palette, useBudget } from "../lib/budget";
-import { SCREEN_INSET } from "../lib/theme";
+import { layout, SCREEN_INSET } from "../lib/theme";
 import { PageHeader } from "../lib/ui";
 
 // Replace these with the creator's profile URLs before release.
@@ -125,10 +125,10 @@ const makeStyles = (C: Palette) =>
     screen: { flex: 1, backgroundColor: C.canvas },
     content: {
       width: "100%",
-      maxWidth: 680,
+      maxWidth: layout.readingMaxWidth,
       alignSelf: "center",
       paddingHorizontal: SCREEN_INSET,
-      paddingTop: 24,
+      paddingTop: layout.pageTop,
       paddingBottom: 40,
       gap: 16,
     },

@@ -14,6 +14,7 @@ import type { SavedDescription } from "./budget";
 import { showDate, useBudget } from "./budget";
 import { DateField } from "./Pickers";
 import { Chip } from "./ui";
+import { layout } from "./theme";
 
 export type DatePreset = "all" | "today" | "last7" | "thisMonth" | "lastMonth" | "custom";
 type Props = {
@@ -361,7 +362,7 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
     menu: {
       maxHeight: "70%",
       width: "100%",
-      maxWidth: 420,
+      maxWidth: layout.dialogMaxWidth,
       alignSelf: "center",
       padding: 16,
       borderRadius: 18,

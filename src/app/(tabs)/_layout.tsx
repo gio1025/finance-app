@@ -6,6 +6,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBudget } from "../../lib/budget";
 import { haptics } from "../../lib/haptics";
 import { NavigationPreferencesProvider, useNavigationPreferences } from "../../lib/navigationPreferences";
+import { layout } from "../../lib/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
@@ -35,7 +36,7 @@ function TabNavigator() {
   const { order } = useNavigationPreferences();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const desktop = Platform.OS === "web" && width >= 960;
+  const desktop = Platform.OS === "web" && width >= layout.desktopBreakpoint;
   const bottom = Math.max(insets.bottom, 8);
   const [loadingTab, setLoadingTab] = useState(false);
   const pendingRoute = useRef<string | null>(null);

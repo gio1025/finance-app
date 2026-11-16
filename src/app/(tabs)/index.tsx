@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import EntryRow from "../../lib/EntryRow";
 import { BrandLockup } from "../../lib/Brand";
 import { Palette, entryDate, toDateStr, useBudget } from "../../lib/budget";
-import { SCREEN_INSET, type } from "../../lib/theme";
+import { layout, SCREEN_INSET, type } from "../../lib/theme";
 import {
   DayHeader,
   EmptyState,
@@ -40,7 +40,7 @@ export default function Home() {
     | "lastYear"
   >("thisMonth");
   const { width } = useWindowDimensions();
-  const desktop = Platform.OS === "web" && width >= 900;
+  const desktop = Platform.OS === "web" && width >= layout.desktopBreakpoint;
 
   const dateLine = new Date().toLocaleDateString(undefined, {
     weekday: "long",
@@ -285,7 +285,11 @@ const makeStyles = (C: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: C.canvas },
     scroll: { paddingHorizontal: SCREEN_INSET, paddingTop: 16, paddingBottom: 40, width: "100%" },
-    desktopScroll: { maxWidth: 1280, alignSelf: "center" },
+    desktopScroll: {
+      maxWidth: layout.contentMaxWidth,
+      alignSelf: "center",
+      paddingTop: layout.pageTop,
+    },
     brandHeader: {
       flexDirection: "row",
       alignItems: "center",
@@ -293,7 +297,7 @@ const makeStyles = (C: Palette) =>
       marginBottom: 18,
     },
     brandRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: C.hairline },
-    pageHeader: { marginTop: 0 },
+    pageHeader: { marginTop: 0, marginBottom: layout.pageSectionGap },
     hero: { paddingTop: 28, paddingBottom: 28 },
     columns: { gap: 24 },
     desktopColumns: { flexDirection: "row", alignItems: "flex-start" },

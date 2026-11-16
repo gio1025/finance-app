@@ -412,6 +412,7 @@ export function BudgetProvider({
   const syncQueue = useRef<Promise<void>>(Promise.resolve());
   const retryingSync = useRef(false);
   const snapshotRef = useRef<BudgetSnapshot>({ entries, recurringRules, tags, savedDescriptions, currency });
+  const cloudSnapshotRef = useRef<BudgetSnapshot>({ entries, recurringRules, tags, savedDescriptions, currency });
   const system = useColorScheme();
 
   const isDark = theme === "dark" || (theme === "system" && system === "dark");
@@ -437,6 +438,7 @@ export function BudgetProvider({
           if (isSupabaseConfigured) {
             try {
               snapshot = await loadBudgetData(userId, defaultSnapshot);
+              cloudSnapshotRef.current = snapshot;
               shouldSyncRemote = true;
               // Remove caches from older app versions now that the cloud copy loaded.
               await AsyncStorage.multiRemove([
@@ -538,7 +540,9 @@ export function BudgetProvider({
       if (!userId) return Promise.resolve();
       const operation = syncQueue.current.then(() => {
         setSyncStatus("syncing");
-        return syncBudgetData(userId, snapshot);
+        return syncBudgetData(userId, cloudSnapshotRef.current, snapshot).then(() => {
+          cloudSnapshotRef.current = snapshot;
+        });
       });
       syncQueue.current = operation.catch(() => {});
       return operation;
@@ -555,6 +559,7 @@ export function BudgetProvider({
         await queueSync(snapshotRef.current);
       } else {
         const remote = await loadBudgetData(userId, snapshotRef.current);
+        cloudSnapshotRef.current = remote;
         setEntries(remote.entries);
         setRecurringRules(remote.recurringRules);
         setTags(remote.tags);

@@ -1,9 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import type { Href } from "expo-router";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 export const NAV_ITEMS = ["index", "transactions", "add", "settings"] as const;
 export type NavItem = (typeof NAV_ITEMS)[number];
 const NAV_ORDER_KEY = "kuripot-navigation-order-v1";
+
+export function getNavigationHref(item: NavItem): Href {
+  return item === "index" ? "/(tabs)" : `/(tabs)/${item}`;
+}
 
 export async function getFirstNavigationItem(): Promise<NavItem> {
   try {

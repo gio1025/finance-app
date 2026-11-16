@@ -1,11 +1,10 @@
 import * as Linking from "expo-linking";
-import { Href, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Text, View } from "react-native";
 import { AuthScreen, ErrorBanner, PrimaryButton } from "../../lib/auth/ui";
 import { Palette, useBudget } from "../../lib/budget";
 import { exchangeAuthCode } from "../../lib/auth/supabaseAuthService";
-import { getFirstNavigationItem } from "../../lib/navigationPreferences";
 
 export default function AuthCallback() {
   const { code } = useLocalSearchParams<{ code?: string }>();
@@ -34,8 +33,7 @@ export default function AuthCallback() {
       try {
         const { error: exchangeError } = await exchangeAuthCode(code);
         if (exchangeError) throw exchangeError;
-        const firstItem = await getFirstNavigationItem();
-        if (active) router.replace(`/(tabs)/${firstItem}` as Href);
+        if (active) router.replace("/");
       } catch {
         if (active) {
           setError("We couldn't confirm this email. Request a new confirmation link and try again.");

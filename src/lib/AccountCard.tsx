@@ -3,12 +3,10 @@ import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useAuth } from "./auth/AuthContext";
 import { authErrorMessage } from "./auth/types";
 import { Palette, confirmChange, notify, useBudget } from "./budget";
-import { useLock } from "./lock";
 
 export default function AccountCard() {
   const { colors: C } = useBudget();
   const { user, signOut } = useAuth();
-  const lock = useLock();
   const s = useMemo(() => makeStyles(C), [C]);
   if (!user) return null;
 
@@ -34,29 +32,24 @@ export default function AccountCard() {
           </Text>
         </View>
       </View>
-      {lock.enabled ? (
-        <Text style={s.lockedNote}>Turn off app lock before signing out.</Text>
-      ) : (
-        <Pressable
-          style={s.signOut}
-          onPress={() =>
-            confirmChange(
-              "Sign out?",
-              "You'll need to log in again to see your entries.",
-              "Sign out",
-              () => {
-                if (lock.enabled) return;
-                void signOut().catch((error: unknown) => {
-                  notify("Couldn't sign out", authErrorMessage(error));
-                });
-              }
-            )
-          }
-          accessibilityRole="button"
-        >
-          <Text style={s.signOutText}>Sign out</Text>
-        </Pressable>
-      )}
+      <Pressable
+        style={s.signOut}
+        onPress={() =>
+          confirmChange(
+            "Sign out?",
+            "You'll need to log in again to see your entries.",
+            "Sign out",
+            () => {
+              void signOut().catch((error: unknown) => {
+                notify("Couldn't sign out", authErrorMessage(error));
+              });
+            }
+          )
+        }
+        accessibilityRole="button"
+      >
+        <Text style={s.signOutText}>Sign out</Text>
+      </Pressable>
     </View>
   );
 }
@@ -97,5 +90,4 @@ const makeStyles = (C: Palette) =>
       alignItems: "center",
     },
     signOutText: { fontSize: 16, fontWeight: "700", color: C.expense },
-    lockedNote: { fontSize: 14, color: C.muted, textAlign: "center" },
   });

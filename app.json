@@ -35,12 +35,6 @@
         }
       ],
       "expo-secure-store",
-      [
-        "expo-local-authentication",
-        {
-          "faceIDPermission": "Allow KuriPot to use Face ID to unlock your budget."
-        }
-      ],
       "expo-status-bar",
       "expo-web-browser"
     ],

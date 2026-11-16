@@ -5,6 +5,19 @@ export const NAV_ITEMS = ["index", "transactions", "add", "settings"] as const;
 export type NavItem = (typeof NAV_ITEMS)[number];
 const NAV_ORDER_KEY = "kuripot-navigation-order-v1";
 
+export async function getFirstNavigationItem(): Promise<NavItem> {
+  try {
+    const saved = await AsyncStorage.getItem(NAV_ORDER_KEY);
+    if (saved) {
+      const parsed: unknown = JSON.parse(saved);
+      if (isNavOrder(parsed)) return parsed[0];
+    }
+  } catch (error) {
+    console.warn("Unable to load navigation order for the landing screen.", error);
+  }
+  return NAV_ITEMS[0];
+}
+
 type Value = {
   order: NavItem[];
   move: (item: NavItem, direction: -1 | 1) => void;

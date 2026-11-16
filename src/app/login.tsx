@@ -1,4 +1,4 @@
-import { useRouter } from "expo-router";
+import { Href, useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ElementRef } from "react";
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
@@ -7,6 +7,7 @@ import { SocialProvider, authErrorCode, authErrorMessage } from "../lib/auth/typ
 import { AuthScreen, ErrorBanner, Field, PrimaryButton, SocialButtons } from "../lib/auth/ui";
 import { validateEmail, validateLoginPassword } from "../lib/auth/validation";
 import { Palette, useBudget } from "../lib/budget";
+import { getFirstNavigationItem } from "../lib/navigationPreferences";
 
 export default function Login() {
   const router = useRouter();
@@ -27,7 +28,9 @@ export default function Login() {
   const [enteringGuestMode, setEnteringGuestMode] = useState(false);
 
   useEffect(() => {
-    if (enteringGuestMode && status === "guest") router.replace("/(tabs)");
+    if (enteringGuestMode && status === "guest") {
+      void getFirstNavigationItem().then((item) => router.replace(`/(tabs)/${item}` as Href));
+    }
   }, [enteringGuestMode, router, status]);
 
   const enterAsGuest = async () => {
@@ -45,8 +48,9 @@ export default function Login() {
     if (errors.email || errors.password) return;
     setLoading(true);
     try {
+      const firstItem = await getFirstNavigationItem();
       await signIn(email, password, remember);
-      // Nothing else to do: the protected routes switch to the app on their own.
+      router.replace(`/(tabs)/${firstItem}` as Href);
     } catch (e) {
       setFormError(authErrorMessage(e));
       setNeedsConfirmation(authErrorCode(e) === "email-not-confirmed");
@@ -58,7 +62,9 @@ export default function Login() {
     setFormError("");
     setLoading(true);
     try {
+      const firstItem = await getFirstNavigationItem();
       await signInWithProvider(provider, remember);
+      router.replace(`/(tabs)/${firstItem}` as Href);
     } catch (e) {
       setFormError(authErrorMessage(e));
       setLoading(false);

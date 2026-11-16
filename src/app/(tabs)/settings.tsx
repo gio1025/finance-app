@@ -26,6 +26,7 @@ import {
   entryDate,
   entryLabel,
   showDate,
+  sortSavedDescriptionsByUsage,
   useBudget
 } from "../../lib/budget";
 import type {
@@ -97,6 +98,18 @@ export default function Settings() {
   const entriesWithoutSchedule = useMemo(
     () => entries.filter((entry) => !entry.recurringId),
     [entries]
+  );
+  const descriptionsForType = useMemo(
+    () =>
+      sortSavedDescriptionsByUsage(
+        savedDescriptions.filter(
+          (description) =>
+            description.type === descriptionListType || description.type === "both"
+        ),
+        entries,
+        descriptionListType
+      ),
+    [savedDescriptions, entries, descriptionListType]
   );
 
   const current = CURRENCIES.find((c) => c.code === currency) ?? CURRENCIES[0];
@@ -726,20 +739,12 @@ export default function Settings() {
                 keyboardShouldPersistTaps="handled"
                 showsVerticalScrollIndicator={false}
               >
-                {savedDescriptions.filter(
-                  (description) =>
-                    description.type === descriptionListType || description.type === "both"
-                ).length === 0 ? (
+                {descriptionsForType.length === 0 ? (
                   <Text style={s.descriptionEmpty}>
                     No saved {descriptionListType} descriptions yet. Add one to get started.
                   </Text>
                 ) : (
-                  savedDescriptions
-                    .filter(
-                      (description) =>
-                        description.type === descriptionListType || description.type === "both"
-                    )
-                    .map((description) => (
+                  descriptionsForType.map((description) => (
                     <View key={description.id} style={s.descriptionRow}>
                       <Text style={s.descriptionName} numberOfLines={2}>
                         {description.name}

@@ -11,6 +11,7 @@ import {
   parseAmount,
   toDateStr,
   toTimeStr,
+  sortSavedDescriptionsByUsage,
   useBudget,
 } from "./budget";
 import { haptics } from "./haptics";
@@ -47,6 +48,7 @@ function EntryForm({ editing, onDone }: Props) {
     addSavedDescription,
     updateEntry,
     tagMap,
+    entries,
     savedDescriptions,
     symbol,
     colors: C,
@@ -72,8 +74,13 @@ function EntryForm({ editing, onDone }: Props) {
 
   const keyboard = isDark ? "dark" : "light";
   const typeDescriptions = useMemo(
-    () => savedDescriptions.filter((description) => description.type === type || description.type === "both"),
-    [savedDescriptions, type]
+    () =>
+      sortSavedDescriptionsByUsage(
+        savedDescriptions.filter((description) => description.type === type || description.type === "both"),
+        entries,
+        type
+      ),
+    [savedDescriptions, entries, type]
   );
   const value = parseAmount(amount);
   const amountValid = value > 0;

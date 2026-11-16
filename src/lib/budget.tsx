@@ -62,60 +62,23 @@ export type TagInput = Omit<Tag, "id">;
 export type SavedDescriptionType = Entry["type"] | "both";
 export type SavedDescription = { id: string; name: string; type: SavedDescriptionType };
 
-function mergeBudgetSnapshots(
-  local: BudgetSnapshot,
-  remote: BudgetSnapshot
-): BudgetSnapshot {
-  const mergeById = <T extends { id: string }>(remoteItems: T[], localItems: T[]) => {
-    const remoteIds = new Set(remoteItems.map((item) => item.id));
-    return [...remoteItems, ...localItems.filter((item) => !remoteIds.has(item.id))];
-  };
-  const mergedTags = [...remote.tags];
-  const remoteTagsByName = new Map(
-    remote.tags.map((tag) => [`${tag.kind}:${tag.name.trim().toLowerCase()}`, tag])
-  );
-  const localTagIds = new Map<string, string>();
-
-  for (const tag of local.tags) {
-    const sameId = mergedTags.find((item) => item.id === tag.id);
-    const sameName = remoteTagsByName.get(`${tag.kind}:${tag.name.trim().toLowerCase()}`);
-    const match = sameId ?? sameName;
-    if (match) {
-      localTagIds.set(tag.id, match.id);
-    } else {
-      mergedTags.push(tag);
-      remoteTagsByName.set(`${tag.kind}:${tag.name.trim().toLowerCase()}`, tag);
-    }
+export function sortSavedDescriptionsByUsage(
+  descriptions: SavedDescription[],
+  entries: Entry[],
+  type: Entry["type"]
+) {
+  const usage = new Map<string, number>();
+  for (const entry of entries) {
+    if (entry.type !== type || !entry.title.trim()) continue;
+    const key = entry.title.trim().toLocaleLowerCase();
+    usage.set(key, (usage.get(key) ?? 0) + 1);
   }
 
-  const descriptionsById = new Map(
-    remote.savedDescriptions.map((description) => [description.id, description])
-  );
-  for (const description of local.savedDescriptions) {
-    descriptionsById.set(description.id, description);
-  }
-  const mergedDescriptions: SavedDescription[] = [];
-  const descriptionNames = new Set<string>();
-  for (const description of descriptionsById.values()) {
-    const key = `${description.type}:${description.name.trim().toLocaleLowerCase()}`;
-    if (descriptionNames.has(key)) continue;
-    descriptionNames.add(key);
-    mergedDescriptions.push(description);
-  }
-
-  return {
-    entries: mergeById(remote.entries, local.entries).map((entry) => ({
-      ...entry,
-      tagId: entry.tagId ? localTagIds.get(entry.tagId) ?? entry.tagId : undefined,
-    })),
-    recurringRules: mergeById(remote.recurringRules, local.recurringRules).map((rule) => ({
-      ...rule,
-      tagId: rule.tagId ? localTagIds.get(rule.tagId) ?? rule.tagId : undefined,
-    })),
-    tags: mergedTags,
-    savedDescriptions: mergedDescriptions,
-    currency: remote.currency,
-  };
+  return [...descriptions].sort((a, b) => {
+    const aCount = usage.get(a.name.trim().toLocaleLowerCase()) ?? 0;
+    const bCount = usage.get(b.name.trim().toLocaleLowerCase()) ?? 0;
+    return bCount - aCount || a.name.localeCompare(b.name);
+  });
 }
 
 export type ThemeChoice = "system" | "light" | "dark";
@@ -130,6 +93,7 @@ let RECURRING_KEY = "budget-recurring-v1";
 let DESCRIPTIONS_KEY = "budget-descriptions-v1";
 const THEME_KEY = "budget-theme-v1";
 const LEGACY_ADOPTED_KEY = "budget-legacy-adopted-v1";
+const pendingSyncKey = (userId: string) => `budget-pending-sync-v1:${userId}`;
 
 export function setDataScope(id: string) {
   const suffix = id ? `:${id}` : "";
@@ -451,6 +415,7 @@ export function BudgetProvider({
   const syncQueue = useRef<Promise<void>>(Promise.resolve());
   const retryingSync = useRef(false);
   const snapshotRef = useRef<BudgetSnapshot>({ entries, recurringRules, tags, savedDescriptions, currency });
+  const loadedSnapshotRef = useRef("");
   const system = useColorScheme();
 
   const isDark = theme === "dark" || (theme === "system" && system === "dark");
@@ -528,21 +493,33 @@ export function BudgetProvider({
         let snapshot: BudgetSnapshot = rawSnapshot;
 
         if (userId && isSupabaseConfigured) {
+          let pendingSnapshot: BudgetSnapshot | null = null;
+          const rawPendingSnapshot = await AsyncStorage.getItem(pendingSyncKey(userId));
+          if (rawPendingSnapshot) {
+            try {
+              pendingSnapshot = JSON.parse(rawPendingSnapshot) as BudgetSnapshot;
+            } catch {
+              await AsyncStorage.removeItem(pendingSyncKey(userId));
+            }
+          }
           try {
-            snapshot = mergeBudgetSnapshots(
-              rawSnapshot,
-              await loadBudgetData(userId, rawSnapshot)
-            );
+            // Cloud data replaces the cache unless this account has unsynced
+            // offline edits. Persisting that snapshot separately preserves deletes
+            // as well as additions when the connection returns.
+            snapshot = pendingSnapshot ?? (await loadBudgetData(userId, rawSnapshot));
+            if (pendingSnapshot) await loadBudgetData(userId, rawSnapshot);
             shouldSyncRemote = true;
           } catch (error) {
             console.warn("Unable to load KuriPot data from Supabase.", error);
             setSyncStatus("error");
+            if (pendingSnapshot) snapshot = pendingSnapshot;
             // Cloud sync is optional. Keep startup and the on-device budget usable when
             // the device is offline or the Supabase project is temporarily unavailable.
           }
         }
 
         if (!active) return;
+        loadedSnapshotRef.current = JSON.stringify(snapshot);
         const caughtUp = materializeDueEntries(
           snapshot.recurringRules ?? [],
           snapshot.entries,
@@ -580,12 +557,24 @@ export function BudgetProvider({
     snapshotRef.current = { entries, recurringRules, tags, savedDescriptions, currency };
   }, [entries, recurringRules, tags, savedDescriptions, currency]);
 
+  useEffect(() => {
+    if (!loaded || !userId || remoteReady) return;
+    const snapshot = { entries, recurringRules, tags, savedDescriptions, currency };
+    const serialized = JSON.stringify(snapshot);
+    if (serialized === loadedSnapshotRef.current) return;
+    void AsyncStorage.setItem(pendingSyncKey(userId), serialized).catch((error: unknown) => {
+      console.warn("Unable to save pending KuriPot changes on this device.", error);
+    });
+  }, [entries, recurringRules, tags, savedDescriptions, currency, loaded, remoteReady, userId]);
+
   const queueSync = useCallback(
     (snapshot: BudgetSnapshot) => {
       if (!userId) return Promise.resolve();
       const operation = syncQueue.current.then(() => {
         setSyncStatus("syncing");
-        return syncBudgetData(userId, snapshot);
+        return AsyncStorage.setItem(pendingSyncKey(userId), JSON.stringify(snapshot))
+          .then(() => syncBudgetData(userId, snapshot))
+          .then(() => AsyncStorage.removeItem(pendingSyncKey(userId)));
       });
       syncQueue.current = operation.catch(() => {});
       return operation;
@@ -598,15 +587,16 @@ export function BudgetProvider({
     retryingSync.current = true;
     setSyncStatus("syncing");
     try {
-      const remote = await loadBudgetData(userId, snapshotRef.current);
-      const merged = mergeBudgetSnapshots(snapshotRef.current, remote);
-      setEntries(merged.entries);
-      setRecurringRules(merged.recurringRules);
-      setTags(merged.tags);
-      setSavedDescriptions(merged.savedDescriptions);
-      setCurrency(merged.currency);
+      const rawPending = await AsyncStorage.getItem(pendingSyncKey(userId));
+      const pending = rawPending ? (JSON.parse(rawPending) as BudgetSnapshot) : null;
+      const recovered = pending ?? (await loadBudgetData(userId, snapshotRef.current));
+      setEntries(recovered.entries);
+      setRecurringRules(recovered.recurringRules);
+      setTags(recovered.tags);
+      setSavedDescriptions(recovered.savedDescriptions);
+      setCurrency(recovered.currency);
       setRemoteReady(true);
-      await queueSync(merged);
+      if (pending) await queueSync(pending);
       setSyncStatus("synced");
     } catch (error) {
       console.warn("Unable to retry KuriPot cloud sync.", error);

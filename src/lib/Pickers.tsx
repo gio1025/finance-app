@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ReactNode, useMemo, useRef, useState } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Palette, isValidDate, isValidTime, pad, showDate, toDateStr, useBudget } from "./budget";
 
 type Styles = ReturnType<typeof makeStyles>;
@@ -38,10 +38,13 @@ function Sheet({
   s: Styles;
   children: ReactNode;
 }) {
+  const { width } = useWindowDimensions();
+  const centered = width >= 700;
+
   return (
     <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <Pressable style={s.backdrop} onPress={onClose}>
-        <Pressable style={s.sheet} onPress={() => {}}>
+      <Pressable style={[s.backdrop, centered && s.centeredBackdrop]} onPress={onClose}>
+        <Pressable style={[s.sheet, centered && s.centeredSheet]} onPress={() => {}}>
           <View style={s.grabber} />
           <View style={s.head}>
             <Text style={s.sheetTitle}>{title}</Text>
@@ -389,6 +392,7 @@ const makeStyles = (C: Palette) =>
 
     // sheet
     backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
+    centeredBackdrop: { justifyContent: "center", alignItems: "center", padding: 24 },
     sheet: {
       backgroundColor: C.card,
       borderTopLeftRadius: 24,
@@ -397,6 +401,12 @@ const makeStyles = (C: Palette) =>
       borderColor: C.line,
       paddingHorizontal: 20,
       paddingBottom: 28,
+    },
+    centeredSheet: {
+      width: "100%",
+      maxWidth: 420,
+      borderRadius: 24,
+      paddingBottom: 24,
     },
     grabber: {
       alignSelf: "center",

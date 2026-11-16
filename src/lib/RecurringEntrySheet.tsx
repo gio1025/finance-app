@@ -2,10 +2,12 @@ import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import {
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from "react-native";
 import { DateField } from "./Pickers";
@@ -41,6 +43,8 @@ export default function RecurringEntrySheet({
 }) {
   const { colors: C, money } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
+  const { width } = useWindowDimensions();
+  const desktop = Platform.OS === "web" && width >= 768;
   const [frequency, setFrequency] = useState<RecurringFrequency>(initialFrequency);
   const [endDate, setEndDate] = useState<string | undefined>(initialEndDate);
   const startDate = entry.date ?? toDateStr(new Date(entry.createdAt));
@@ -49,15 +53,20 @@ export default function RecurringEntrySheet({
   const label = entry.title.trim() || (entry.type === "income" ? "Income" : "Expense");
 
   return (
-    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
-      <View style={s.overlay}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType={desktop ? "fade" : "slide"}
+      onRequestClose={onClose}
+    >
+      <View style={[s.overlay, desktop && s.desktopOverlay]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
           accessibilityLabel="Close recurring transaction setup"
         />
-        <View style={s.sheet} accessibilityViewIsModal>
-          <View style={s.grabber} />
+        <View style={[s.sheet, desktop && s.desktopSheet]} accessibilityViewIsModal>
+          {!desktop && <View style={s.grabber} />}
           <View style={s.heading}>
             <View style={{ flex: 1 }}>
               <Text style={s.title}>{title}</Text>
@@ -167,6 +176,7 @@ const makeStyles = (C: Palette) =>
       justifyContent: "flex-end",
       backgroundColor: "rgba(0, 0, 0, 0.4)",
     },
+    desktopOverlay: { justifyContent: "center", alignItems: "center", padding: 24 },
     sheet: {
       maxHeight: "90%",
       paddingHorizontal: 24,
@@ -175,6 +185,14 @@ const makeStyles = (C: Palette) =>
       backgroundColor: C.surface,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
+    },
+    desktopSheet: {
+      width: "100%",
+      maxWidth: 520,
+      maxHeight: "90%",
+      alignSelf: "center",
+      borderRadius: 24,
+      paddingBottom: 20,
     },
     grabber: {
       alignSelf: "center",

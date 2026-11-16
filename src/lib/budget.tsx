@@ -84,16 +84,13 @@ export function sortSavedDescriptionsByUsage(
 export type ThemeChoice = "system" | "light" | "dark";
 export type BudgetSyncStatus = "notConnected" | "syncing" | "synced" | "error";
 
-// Entries, categories and currency are stored per signed-in account.
-// Appearance stays device-wide.
+// Guest budgets stay on-device. Signed-in budgets use the cloud as their storage.
 let ENTRIES_KEY = "budget-entries-v1";
 let CURRENCY_KEY = "budget-currency-v1";
 let TAGS_KEY = "budget-tags-v1";
 let RECURRING_KEY = "budget-recurring-v1";
 let DESCRIPTIONS_KEY = "budget-descriptions-v1";
 const THEME_KEY = "budget-theme-v1";
-const LEGACY_ADOPTED_KEY = "budget-legacy-adopted-v1";
-const pendingSyncKey = (userId: string) => `budget-pending-sync-v1:${userId}`;
 
 export function setDataScope(id: string) {
   const suffix = id ? `:${id}` : "";
@@ -415,7 +412,6 @@ export function BudgetProvider({
   const syncQueue = useRef<Promise<void>>(Promise.resolve());
   const retryingSync = useRef(false);
   const snapshotRef = useRef<BudgetSnapshot>({ entries, recurringRules, tags, savedDescriptions, currency });
-  const loadedSnapshotRef = useRef("");
   const system = useColorScheme();
 
   const isDark = theme === "dark" || (theme === "system" && system === "dark");
@@ -427,99 +423,79 @@ export function BudgetProvider({
       let shouldSyncRemote = false;
       setSyncStatus(userId && isSupabaseConfigured ? "syncing" : "notConnected");
       try {
-        if (userId && isSupabaseConfigured) {
-          const adoptedUser = await AsyncStorage.getItem(LEGACY_ADOPTED_KEY);
-          if (!adoptedUser) {
-            for (const key of [
-              "budget-entries-v1",
-              "budget-currency-v1",
-              "budget-tags-v1",
-              "budget-recurring-v1",
-              "budget-descriptions-v1",
-            ]) {
-              const legacyValue = await AsyncStorage.getItem(key);
-              if (legacyValue !== null) {
-                await AsyncStorage.setItem(`${key}:${userId}`, legacyValue);
-                await AsyncStorage.removeItem(key);
-              }
-            }
-            await AsyncStorage.setItem(LEGACY_ADOPTED_KEY, userId);
-          }
-        }
-
-        const [rawEntries, rawCurrency, rawTheme, rawTags, rawRecurringRules, rawDescriptions] = await Promise.all([
-          AsyncStorage.getItem(ENTRIES_KEY),
-          AsyncStorage.getItem(CURRENCY_KEY),
-          AsyncStorage.getItem(THEME_KEY),
-          AsyncStorage.getItem(TAGS_KEY),
-          AsyncStorage.getItem(RECURRING_KEY),
-          AsyncStorage.getItem(DESCRIPTIONS_KEY),
-        ]);
-        const localEntries: Entry[] = rawEntries ? JSON.parse(rawEntries) : [];
-        const localRecurringRules: RecurringRule[] = rawRecurringRules
-          ? JSON.parse(rawRecurringRules)
-          : [];
-        const localTags: Tag[] = rawTags
-          ? JSON.parse(rawTags)
-          : SUGGESTED_TAGS.filter((tag) => DEFAULT_TAG_NAMES.includes(tag.name)).map(makeTag);
-        const localDescriptions: SavedDescription[] = rawDescriptions
-          ? (JSON.parse(rawDescriptions) as { id: string; name: string; type?: string }[]).map(
-              (description) => ({
-                id: description.id,
-                name: description.name,
-                type:
-                  description.type === "income" ||
-                  description.type === "expense" ||
-                  description.type === "both"
-                    ? description.type
-                    : "both",
-              })
-            )
-          : [];
-        const foundCurrency = CURRENCIES.find(
-          (item) => item.code === rawCurrency || item.symbol === rawCurrency
-        );
-        const rawSnapshot = {
-          entries: localEntries.map((entry) => ({
-            ...entry,
-            title: entry.title ?? "",
-            date: entry.date ?? toDateStr(new Date(entry.createdAt)),
-          })),
-          recurringRules: localRecurringRules,
-          tags: localTags,
-          savedDescriptions: localDescriptions,
-          currency: foundCurrency?.code ?? "USD",
+        const rawTheme = await AsyncStorage.getItem(THEME_KEY);
+        const defaultSnapshot: BudgetSnapshot = {
+          entries: [],
+          recurringRules: [],
+          tags: SUGGESTED_TAGS.filter((tag) => DEFAULT_TAG_NAMES.includes(tag.name)).map(makeTag),
+          savedDescriptions: [],
+          currency: "USD",
         };
-        let snapshot: BudgetSnapshot = rawSnapshot;
+        let snapshot = defaultSnapshot;
 
-        if (userId && isSupabaseConfigured) {
-          let pendingSnapshot: BudgetSnapshot | null = null;
-          const rawPendingSnapshot = await AsyncStorage.getItem(pendingSyncKey(userId));
-          if (rawPendingSnapshot) {
+        if (userId) {
+          if (isSupabaseConfigured) {
             try {
-              pendingSnapshot = JSON.parse(rawPendingSnapshot) as BudgetSnapshot;
-            } catch {
-              await AsyncStorage.removeItem(pendingSyncKey(userId));
+              snapshot = await loadBudgetData(userId, defaultSnapshot);
+              shouldSyncRemote = true;
+              // Remove caches from older app versions now that the cloud copy loaded.
+              await AsyncStorage.multiRemove([
+                ENTRIES_KEY,
+                CURRENCY_KEY,
+                TAGS_KEY,
+                RECURRING_KEY,
+                DESCRIPTIONS_KEY,
+                `budget-pending-sync-v1:${userId}`,
+              ]).catch(() => {});
+            } catch (error) {
+              console.warn("Unable to load KuriPot data from Supabase.", error);
+              setSyncStatus("error");
             }
           }
-          try {
-            // Cloud data replaces the cache unless this account has unsynced
-            // offline edits. Persisting that snapshot separately preserves deletes
-            // as well as additions when the connection returns.
-            snapshot = pendingSnapshot ?? (await loadBudgetData(userId, rawSnapshot));
-            if (pendingSnapshot) await loadBudgetData(userId, rawSnapshot);
-            shouldSyncRemote = true;
-          } catch (error) {
-            console.warn("Unable to load KuriPot data from Supabase.", error);
-            setSyncStatus("error");
-            if (pendingSnapshot) snapshot = pendingSnapshot;
-            // Cloud sync is optional. Keep startup and the on-device budget usable when
-            // the device is offline or the Supabase project is temporarily unavailable.
-          }
+        } else {
+          const [rawEntries, rawCurrency, rawTags, rawRecurringRules, rawDescriptions] =
+            await Promise.all([
+              AsyncStorage.getItem(ENTRIES_KEY),
+              AsyncStorage.getItem(CURRENCY_KEY),
+              AsyncStorage.getItem(TAGS_KEY),
+              AsyncStorage.getItem(RECURRING_KEY),
+              AsyncStorage.getItem(DESCRIPTIONS_KEY),
+            ]);
+          const localEntries: Entry[] = rawEntries ? JSON.parse(rawEntries) : [];
+          const localTags: Tag[] = rawTags
+            ? JSON.parse(rawTags)
+            : defaultSnapshot.tags;
+          const localDescriptions: SavedDescription[] = rawDescriptions
+            ? (JSON.parse(rawDescriptions) as { id: string; name: string; type?: string }[]).map(
+                (description) => ({
+                  id: description.id,
+                  name: description.name,
+                  type:
+                    description.type === "income" ||
+                    description.type === "expense" ||
+                    description.type === "both"
+                      ? description.type
+                      : "both",
+                })
+              )
+            : [];
+          const foundCurrency = CURRENCIES.find(
+            (item) => item.code === rawCurrency || item.symbol === rawCurrency
+          );
+          snapshot = {
+            entries: localEntries.map((entry) => ({
+              ...entry,
+              title: entry.title ?? "",
+              date: entry.date ?? toDateStr(new Date(entry.createdAt)),
+            })),
+            recurringRules: rawRecurringRules ? JSON.parse(rawRecurringRules) : [],
+            tags: localTags,
+            savedDescriptions: localDescriptions,
+            currency: foundCurrency?.code ?? "USD",
+          };
         }
 
         if (!active) return;
-        loadedSnapshotRef.current = JSON.stringify(snapshot);
         const caughtUp = materializeDueEntries(
           snapshot.recurringRules ?? [],
           snapshot.entries,
@@ -557,24 +533,12 @@ export function BudgetProvider({
     snapshotRef.current = { entries, recurringRules, tags, savedDescriptions, currency };
   }, [entries, recurringRules, tags, savedDescriptions, currency]);
 
-  useEffect(() => {
-    if (!loaded || !userId || remoteReady) return;
-    const snapshot = { entries, recurringRules, tags, savedDescriptions, currency };
-    const serialized = JSON.stringify(snapshot);
-    if (serialized === loadedSnapshotRef.current) return;
-    void AsyncStorage.setItem(pendingSyncKey(userId), serialized).catch((error: unknown) => {
-      console.warn("Unable to save pending KuriPot changes on this device.", error);
-    });
-  }, [entries, recurringRules, tags, savedDescriptions, currency, loaded, remoteReady, userId]);
-
   const queueSync = useCallback(
     (snapshot: BudgetSnapshot) => {
       if (!userId) return Promise.resolve();
       const operation = syncQueue.current.then(() => {
         setSyncStatus("syncing");
-        return AsyncStorage.setItem(pendingSyncKey(userId), JSON.stringify(snapshot))
-          .then(() => syncBudgetData(userId, snapshot))
-          .then(() => AsyncStorage.removeItem(pendingSyncKey(userId)));
+        return syncBudgetData(userId, snapshot);
       });
       syncQueue.current = operation.catch(() => {});
       return operation;
@@ -587,16 +551,17 @@ export function BudgetProvider({
     retryingSync.current = true;
     setSyncStatus("syncing");
     try {
-      const rawPending = await AsyncStorage.getItem(pendingSyncKey(userId));
-      const pending = rawPending ? (JSON.parse(rawPending) as BudgetSnapshot) : null;
-      const recovered = pending ?? (await loadBudgetData(userId, snapshotRef.current));
-      setEntries(recovered.entries);
-      setRecurringRules(recovered.recurringRules);
-      setTags(recovered.tags);
-      setSavedDescriptions(recovered.savedDescriptions);
-      setCurrency(recovered.currency);
-      setRemoteReady(true);
-      if (pending) await queueSync(pending);
+      if (remoteReady) {
+        await queueSync(snapshotRef.current);
+      } else {
+        const remote = await loadBudgetData(userId, snapshotRef.current);
+        setEntries(remote.entries);
+        setRecurringRules(remote.recurringRules);
+        setTags(remote.tags);
+        setSavedDescriptions(remote.savedDescriptions);
+        setCurrency(remote.currency);
+        setRemoteReady(true);
+      }
       setSyncStatus("synced");
     } catch (error) {
       console.warn("Unable to retry KuriPot cloud sync.", error);
@@ -604,36 +569,36 @@ export function BudgetProvider({
     } finally {
       retryingSync.current = false;
     }
-  }, [loaded, userId, queueSync]);
+  }, [loaded, remoteReady, userId, queueSync]);
 
-  // Save when data changes (after the first load)
+  // Guest data is saved on-device; signed-in data is synced only to Supabase.
   useEffect(() => {
-    if (loaded) AsyncStorage.setItem(ENTRIES_KEY, JSON.stringify(entries)).catch(() => {});
-  }, [entries, loaded]);
+    if (loaded && !userId) AsyncStorage.setItem(ENTRIES_KEY, JSON.stringify(entries)).catch(() => {});
+  }, [entries, loaded, userId]);
 
   useEffect(() => {
-    if (loaded) {
+    if (loaded && !userId) {
       AsyncStorage.setItem(RECURRING_KEY, JSON.stringify(recurringRules)).catch((error: unknown) => {
         console.warn("Unable to save recurring transactions on this device.", error);
       });
     }
-  }, [recurringRules, loaded]);
+  }, [recurringRules, loaded, userId]);
 
   useEffect(() => {
-    if (loaded) AsyncStorage.setItem(TAGS_KEY, JSON.stringify(tags)).catch(() => {});
-  }, [tags, loaded]);
+    if (loaded && !userId) AsyncStorage.setItem(TAGS_KEY, JSON.stringify(tags)).catch(() => {});
+  }, [tags, loaded, userId]);
 
   useEffect(() => {
-    if (loaded) {
+    if (loaded && !userId) {
       AsyncStorage.setItem(DESCRIPTIONS_KEY, JSON.stringify(savedDescriptions)).catch((error: unknown) => {
         console.warn("Unable to save descriptions on this device.", error);
       });
     }
-  }, [savedDescriptions, loaded]);
+  }, [savedDescriptions, loaded, userId]);
 
   useEffect(() => {
-    if (loaded) AsyncStorage.setItem(CURRENCY_KEY, currency).catch(() => {});
-  }, [currency, loaded]);
+    if (loaded && !userId) AsyncStorage.setItem(CURRENCY_KEY, currency).catch(() => {});
+  }, [currency, loaded, userId]);
 
   useEffect(() => {
     if (!loaded || !remoteReady || !userId) return;

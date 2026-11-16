@@ -20,7 +20,6 @@ import type { DatePreset } from "../../lib/ActivityFilters";
 import { Entry, Palette, entryDate, toDateStr, useBudget } from "../../lib/budget";
 import { SCREEN_INSET } from "../../lib/theme";
 import {
-  DayHeader,
   EmptyState,
   PageHeader,
   SectionHeader,
@@ -28,7 +27,7 @@ import {
   useSpokenMoney,
 } from "../../lib/ui";
 
-type Section = { key: string; title: string; data: Entry[] };
+type Section = { key: string; title: string; data: Entry[]; net: number; count: number };
 
 export default function Transactions() {
   const {
@@ -96,7 +95,18 @@ export default function Transactions() {
           }),
     [sorted, invalidDateRange, dateRange, typeFilter, description, tagMap]
   );
-  const sections = useMemo(() => groupByDay(filteredEntries), [filteredEntries]);
+  const sections = useMemo(
+    () =>
+      groupByDay(filteredEntries).map((section) => ({
+        ...section,
+        net: section.data.reduce(
+          (sum, entry) => sum + (entry.type === "income" ? entry.amount : -entry.amount),
+          0
+        ),
+        count: section.data.length,
+      })),
+    [filteredEntries]
+  );
 
   const count = filteredEntries.length;
   const recurringById = useMemo(
@@ -185,7 +195,20 @@ export default function Transactions() {
             renderItem={renderItem}
             renderSectionHeader={({ section }) => (
               <View style={s.dayWrap}>
-                <DayHeader label={section.title} />
+                <Text style={s.dayLabel} accessibilityRole="header" numberOfLines={1}>
+                  {section.title} ({section.count} {section.count === 1 ? "transaction" : "transactions"})
+                </Text>
+                <Text
+                  style={s.dayTotal}
+                  accessibilityLabel={`Net ${section.net >= 0 ? "plus" : "minus"} ${spoken(
+                    Math.abs(section.net)
+                  )}`}
+                  numberOfLines={1}
+                  ellipsizeMode="tail"
+                >
+                  {section.net >= 0 ? "+" : "−"}
+                  {money(Math.abs(section.net))}
+                </Text>
               </View>
             )}
             stickySectionHeadersEnabled
@@ -284,5 +307,19 @@ const makeStyles = (C: Palette) =>
       paddingHorizontal: SCREEN_INSET,
       paddingTop: 12,
       paddingBottom: 6,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    dayLabel: { flex: 1, minWidth: 0, color: C.textSecondary, fontSize: 13, fontWeight: "600" },
+    dayTotal: {
+      flexShrink: 1,
+      maxWidth: "48%",
+      color: C.textSecondary,
+      fontSize: 13,
+      fontWeight: "700",
+      textAlign: "right",
+      fontVariant: ["tabular-nums"],
     },
   });

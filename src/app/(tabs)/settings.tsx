@@ -398,27 +398,24 @@ export default function Settings() {
         <View style={s.card}>
           <Text style={s.cardTitle}>Your data</Text>
           <Text style={s.note}>
-            {entries.length} {entries.length === 1 ? "entry" : "entries"} saved.{" "}
-            {syncStatus === "synced"
-              ? "Your budget is synced to your account."
-              : syncStatus === "syncing"
-                ? "Syncing your budget to your account..."
-                : syncStatus === "error"
-                  ? "Couldn't sync. Your data is still saved on this device."
-                  : "Cloud sync is unavailable. Your data is saved on this device."}
+            {entries.length} {entries.length === 1 ? "entry" : "entries"} saved. {user
+              ? syncStatus === "synced"
+                ? "Your budget is saved to your account."
+                : syncStatus === "syncing"
+                  ? "Saving your budget to your account..."
+                  : syncStatus === "error"
+                    ? "Couldn't save to your account. Check your connection and retry."
+                    : "Your account data is stored in the cloud."
+              : "Your budget is saved on this device."}
           </Text>
-          {syncStatus !== "notConnected" && (
+          {user && syncStatus === "error" && (
             <Pressable
               style={s.syncAction}
               onPress={() => void retrySync()}
-              disabled={syncStatus === "syncing"}
               accessibilityRole="button"
-              accessibilityState={{ disabled: syncStatus === "syncing" }}
             >
               <Ionicons name="refresh-outline" size={18} color={C.accent} />
-              <Text style={s.syncActionText}>
-                {syncStatus === "error" ? "Refresh and retry sync" : "Refresh from cloud"}
-              </Text>
+              <Text style={s.syncActionText}>Retry cloud save</Text>
             </Pressable>
           )}
           <Pressable
@@ -456,11 +453,11 @@ export default function Settings() {
       <Modal
         visible={navOrderOpen}
         transparent
-        animationType="slide"
+        animationType={desktop ? "fade" : "slide"}
         onRequestClose={() => setNavOrderOpen(false)}
       >
-        <Pressable style={s.backdrop} onPress={() => setNavOrderOpen(false)}>
-          <Pressable style={s.entryPickerSheet} onPress={() => {}}>
+        <Pressable style={[s.backdrop, desktop && s.desktopModalBackdrop]} onPress={() => setNavOrderOpen(false)}>
+          <Pressable style={[s.entryPickerSheet, desktop && s.desktopModalSheet]} onPress={() => {}}>
             <View style={s.grabber} />
             <View style={s.sheetHead}>
               <View style={{ flex: 1 }}>
@@ -520,15 +517,15 @@ export default function Settings() {
       <Modal
         visible={pickerOpen}
         transparent
-        animationType="slide"
+        animationType={desktop ? "fade" : "slide"}
         onRequestClose={closePicker}
       >
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <Pressable style={s.backdrop} onPress={closePicker}>
-            <Pressable style={s.sheet} onPress={() => {}}>
+          <Pressable style={[s.backdrop, desktop && s.desktopModalBackdrop]} onPress={closePicker}>
+            <Pressable style={[s.sheet, desktop && s.desktopModalSheet]} onPress={() => {}}>
               <View style={s.grabber} />
               <View style={s.sheetHead}>
                 <Text style={s.sheetTitle}>Choose currency</Text>
@@ -599,7 +596,7 @@ export default function Settings() {
       <Modal
         visible={descriptionsOpen}
         transparent
-        animationType="slide"
+        animationType={desktop ? "fade" : "slide"}
         onRequestClose={() => {
           setDescriptionsOpen(false);
           cancelDescriptionEdit();
@@ -610,13 +607,13 @@ export default function Settings() {
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <Pressable
-            style={s.backdrop}
+            style={[s.backdrop, desktop && s.desktopModalBackdrop]}
             onPress={() => {
               setDescriptionsOpen(false);
               cancelDescriptionEdit();
             }}
           >
-            <Pressable style={s.descriptionSheet} onPress={() => {}}>
+            <Pressable style={[s.descriptionSheet, desktop && s.desktopModalSheet]} onPress={() => {}}>
               <View style={s.grabber} />
               <View style={s.sheetHead}>
                 <View style={{ flex: 1 }}>
@@ -783,14 +780,14 @@ export default function Settings() {
       <Modal
         visible={schedulePickerOpen}
         transparent
-        animationType="slide"
+        animationType={desktop ? "fade" : "slide"}
         onRequestClose={() => setSchedulePickerOpen(false)}
       >
         <Pressable
-          style={s.entryPickerBackdrop}
+          style={[s.entryPickerBackdrop, desktop && s.desktopModalBackdrop]}
           onPress={() => setSchedulePickerOpen(false)}
         >
-          <Pressable style={s.entryPickerSheet} onPress={() => {}}>
+          <Pressable style={[s.entryPickerSheet, desktop && s.desktopModalSheet]} onPress={() => {}}>
             <View style={s.grabber} />
             <View style={s.sheetHead}>
               <Text style={s.sheetTitle}>Choose a schedule to edit</Text>
@@ -847,14 +844,14 @@ export default function Settings() {
       <Modal
         visible={entryPickerOpen}
         transparent
-        animationType="slide"
+        animationType={desktop ? "fade" : "slide"}
         onRequestClose={() => setEntryPickerOpen(false)}
       >
         <Pressable
-          style={s.entryPickerBackdrop}
+          style={[s.entryPickerBackdrop, desktop && s.desktopModalBackdrop]}
           onPress={() => setEntryPickerOpen(false)}
         >
-          <Pressable style={s.entryPickerSheet} onPress={() => {}}>
+          <Pressable style={[s.entryPickerSheet, desktop && s.desktopModalSheet]} onPress={() => {}}>
             <View style={s.grabber} />
             <View style={s.sheetHead}>
               <Text style={s.sheetTitle}>Choose a transaction</Text>
@@ -1124,6 +1121,14 @@ const makeStyles = (C: Palette) => {
     },
     dangerText: { color: C.expense, fontWeight: "700", fontSize: 16 },
     backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
+    desktopModalBackdrop: { justifyContent: "center", alignItems: "center", padding: 24 },
+    desktopModalSheet: {
+      width: "100%",
+      maxWidth: 560,
+      maxHeight: "85%",
+      alignSelf: "center",
+      borderRadius: 24,
+    },
     sheet: {
       height: "80%",
       backgroundColor: C.card,

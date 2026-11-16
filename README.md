@@ -105,10 +105,11 @@ Email confirmation may be enabled in Supabase Auth; when enabled, new accounts
 must confirm their email before logging in. Apple and Google buttons remain
 unavailable until those providers are configured.
 
-Budget changes are saved on-device first. The Settings screen shows whether
-cloud sync is active and lets you refresh from Supabase or retry after a failed
-request; cloud records take priority when both cloud and local copies exist,
-while local-only records are preserved during the merge.
+Guest budgets are saved on-device. Signed-in budgets are stored in Supabase and
+are not cached locally. Account changes require a connection to persist; changes
+made while offline remain only for the current session and can be lost if the app
+reloads before cloud sync succeeds. The Settings screen shows sync status and can
+refresh from Supabase or retry a failed request.
 
 Recurring transactions are added to history when the app opens or returns to
 the foreground. Mobile operating systems may pause the app in the background,

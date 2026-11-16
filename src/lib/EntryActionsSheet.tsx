@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo } from "react";
-import { Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import { Entry, Palette, useBudget } from "./budget";
 import { radius } from "./theme";
 
@@ -27,6 +27,8 @@ export default function EntryActionsSheet({
 }: Props) {
   const { colors: C } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
+  const { width } = useWindowDimensions();
+  const desktop = Platform.OS === "web" && width >= 768;
   if (!entry) return null;
 
   const title = entry.title.trim() || (entry.type === "income" ? "Income" : "Expense");
@@ -42,14 +44,14 @@ export default function EntryActionsSheet({
 
   return (
     <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
-      <View style={s.overlay}>
+      <View style={[s.overlay, desktop && s.desktopOverlay]}>
         <Pressable
           style={StyleSheet.absoluteFill}
           onPress={onClose}
           accessibilityLabel="Close transaction actions"
         />
-        <View style={s.sheet} accessibilityViewIsModal>
-          <View style={s.grabber} />
+        <View style={[s.sheet, desktop && s.desktopSheet]} accessibilityViewIsModal>
+          {!desktop && <View style={s.grabber} />}
           <View style={s.heading}>
             <View style={s.headingText}>
               <Text style={s.title}>Transaction</Text>
@@ -97,6 +99,7 @@ const makeStyles = (C: Palette) =>
       justifyContent: "flex-end",
       backgroundColor: "rgba(0, 0, 0, 0.4)",
     },
+    desktopOverlay: { justifyContent: "center", alignItems: "center", padding: 24 },
     sheet: {
       paddingHorizontal: 24,
       paddingTop: 10,
@@ -104,6 +107,12 @@ const makeStyles = (C: Palette) =>
       backgroundColor: C.surface,
       borderTopLeftRadius: 24,
       borderTopRightRadius: 24,
+    },
+    desktopSheet: {
+      width: "100%",
+      maxWidth: 480,
+      borderRadius: 24,
+      paddingBottom: 20,
     },
     grabber: {
       alignSelf: "center",

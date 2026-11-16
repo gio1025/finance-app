@@ -243,12 +243,12 @@ export default function Settings() {
         {!user && (
           <View style={s.card}>
             <Text style={s.cardTitle}>Guest mode</Text>
-            <Text style={s.note}>Your budget is saved on this device. Log out to return to the welcome screen.</Text>
+            <Text style={s.note}>This guest budget exists only for this session and cannot be saved to an account.</Text>
             <Pressable
               style={s.guestLogout}
               onPress={() => confirmChange(
                 "Log out of guest mode?",
-                "Your budget will stay saved on this device. You can continue as a guest again any time.",
+                "Your temporary guest budget will be deleted when you log out.",
                 "Log out",
                 () => { void signOut(); }
               )}
@@ -398,7 +398,7 @@ export default function Settings() {
         <View style={s.card}>
           <Text style={s.cardTitle}>Your data</Text>
           <Text style={s.note}>
-            {entries.length} {entries.length === 1 ? "entry" : "entries"} saved. {user
+            {entries.length} {entries.length === 1 ? "entry" : "entries"} {user ? "saved." : "in this session."} {user
               ? syncStatus === "synced"
                 ? "Your budget is saved to your account."
                 : syncStatus === "syncing"
@@ -406,7 +406,7 @@ export default function Settings() {
                   : syncStatus === "error"
                     ? "Couldn't save to your account. Check your connection and retry."
                     : "Your account data is stored in the cloud."
-              : "Your budget is saved on this device."}
+              : "Guest data is temporary and is not saved."}
           </Text>
           {user && syncStatus === "error" && (
             <Pressable

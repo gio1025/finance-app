@@ -15,7 +15,6 @@ import { AuthService, AuthUser, Session, SignUpInput, SocialProvider } from "./t
 const service: AuthService = supabaseAuthService;
 
 const EMAIL_KEY = "budget-last-email-v1";
-const GUEST_MODE_KEY = "budget-guest-mode-v1";
 
 type Status = "loading" | "signedOut" | "signedIn" | "guest";
 
@@ -57,7 +56,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (nextSession) {
         guestMode.current = false;
         setStatus("signedIn");
-        AsyncStorage.removeItem(GUEST_MODE_KEY).catch(() => {});
       } else {
         setStatus(guestMode.current ? "guest" : "signedOut");
       }
@@ -70,10 +68,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       applySession(nextSession);
     });
 
-    Promise.all([service.getSession(), AsyncStorage.getItem(GUEST_MODE_KEY)])
-      .then(([restored, guestChoice]) => {
+    service
+      .getSession()
+      .then((restored) => {
         if (!active) return;
-        guestMode.current = guestChoice === "true";
         initialized = true;
         applySession(authEventReceived ? authEventSession : restored);
       })
@@ -103,11 +101,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const finish = useCallback(async (s: Session, remember: boolean) => {
     guestMode.current = false;
     try {
-      await AsyncStorage.removeItem(GUEST_MODE_KEY);
-    } catch (error) {
-      console.warn("Unable to clear guest mode preference.", error);
-    }
-    try {
       if (remember) {
         await AsyncStorage.setItem(EMAIL_KEY, s.user.email);
         setRememberedEmail(s.user.email);
@@ -124,11 +117,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const continueAsGuest = useCallback(async () => {
     guestMode.current = true;
-    try {
-      await AsyncStorage.setItem(GUEST_MODE_KEY, "true");
-    } catch (error) {
-      console.warn("Unable to save guest mode preference.", error);
-    }
     setSession(null);
     setStatus("guest");
   }, []);
@@ -177,7 +165,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Guest mode has no remote session to revoke.
     if (session) await service.signOut();
     guestMode.current = false;
-    await AsyncStorage.removeItem(GUEST_MODE_KEY).catch(() => {});
     setSession(null);
     setStatus("signedOut");
   }, [session]);

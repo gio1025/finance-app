@@ -84,21 +84,21 @@ export function sortSavedDescriptionsByUsage(
 export type ThemeChoice = "system" | "light" | "dark";
 export type BudgetSyncStatus = "notConnected" | "syncing" | "synced" | "error";
 
-// Guest budgets stay on-device. Signed-in budgets use the cloud as their storage.
-let ENTRIES_KEY = "budget-entries-v1";
-let CURRENCY_KEY = "budget-currency-v1";
-let TAGS_KEY = "budget-tags-v1";
-let RECURRING_KEY = "budget-recurring-v1";
-let DESCRIPTIONS_KEY = "budget-descriptions-v1";
 const THEME_KEY = "budget-theme-v1";
+const LEGACY_DATA_CLEANUP_KEY = "budget-local-data-cleanup-v2";
 
-export function setDataScope(id: string) {
-  const suffix = id ? `:${id}` : "";
-  ENTRIES_KEY = `budget-entries-v1${suffix}`;
-  CURRENCY_KEY = `budget-currency-v1${suffix}`;
-  TAGS_KEY = `budget-tags-v1${suffix}`;
-  RECURRING_KEY = `budget-recurring-v1${suffix}`;
-  DESCRIPTIONS_KEY = `budget-descriptions-v1${suffix}`;
+async function removeLegacyLocalBudgetData() {
+  if ((await AsyncStorage.getItem(LEGACY_DATA_CLEANUP_KEY)) === "done") return;
+  const keys = await AsyncStorage.getAllKeys();
+  const budgetKeys = keys.filter(
+    (key) =>
+      /^budget-(?:entries|currency|tags|recurring|descriptions)-v1(?::.*)?$/.test(key) ||
+      /^budget-pending-sync-v1(?::.*)?$/.test(key) ||
+      key === "budget-mock-accounts-v1" ||
+      key === "budget-guest-mode-v1"
+  );
+  if (budgetKeys.length) await AsyncStorage.multiRemove(budgetKeys);
+  await AsyncStorage.setItem(LEGACY_DATA_CLEANUP_KEY, "done");
 }
 
 // Semantic color tokens. Components read these names (via useBudget().colors).
@@ -424,6 +424,9 @@ export function BudgetProvider({
       let shouldSyncRemote = false;
       setSyncStatus(userId && isSupabaseConfigured ? "syncing" : "notConnected");
       try {
+        // Remove data from older guest/offline builds before loading anything.
+        // Budget records now live only in the signed-in Supabase account.
+        await removeLegacyLocalBudgetData();
         const rawTheme = await AsyncStorage.getItem(THEME_KEY);
         const defaultSnapshot: BudgetSnapshot = {
           entries: [],
@@ -440,61 +443,11 @@ export function BudgetProvider({
               snapshot = await loadBudgetData(userId, defaultSnapshot);
               cloudSnapshotRef.current = snapshot;
               shouldSyncRemote = true;
-              // Remove caches from older app versions now that the cloud copy loaded.
-              await AsyncStorage.multiRemove([
-                ENTRIES_KEY,
-                CURRENCY_KEY,
-                TAGS_KEY,
-                RECURRING_KEY,
-                DESCRIPTIONS_KEY,
-                `budget-pending-sync-v1:${userId}`,
-              ]).catch(() => {});
             } catch (error) {
               console.warn("Unable to load KuriPot data from Supabase.", error);
               setSyncStatus("error");
             }
           }
-        } else {
-          const [rawEntries, rawCurrency, rawTags, rawRecurringRules, rawDescriptions] =
-            await Promise.all([
-              AsyncStorage.getItem(ENTRIES_KEY),
-              AsyncStorage.getItem(CURRENCY_KEY),
-              AsyncStorage.getItem(TAGS_KEY),
-              AsyncStorage.getItem(RECURRING_KEY),
-              AsyncStorage.getItem(DESCRIPTIONS_KEY),
-            ]);
-          const localEntries: Entry[] = rawEntries ? JSON.parse(rawEntries) : [];
-          const localTags: Tag[] = rawTags
-            ? JSON.parse(rawTags)
-            : defaultSnapshot.tags;
-          const localDescriptions: SavedDescription[] = rawDescriptions
-            ? (JSON.parse(rawDescriptions) as { id: string; name: string; type?: string }[]).map(
-                (description) => ({
-                  id: description.id,
-                  name: description.name,
-                  type:
-                    description.type === "income" ||
-                    description.type === "expense" ||
-                    description.type === "both"
-                      ? description.type
-                      : "both",
-                })
-              )
-            : [];
-          const foundCurrency = CURRENCIES.find(
-            (item) => item.code === rawCurrency || item.symbol === rawCurrency
-          );
-          snapshot = {
-            entries: localEntries.map((entry) => ({
-              ...entry,
-              title: entry.title ?? "",
-              date: entry.date ?? toDateStr(new Date(entry.createdAt)),
-            })),
-            recurringRules: rawRecurringRules ? JSON.parse(rawRecurringRules) : [],
-            tags: localTags,
-            savedDescriptions: localDescriptions,
-            currency: foundCurrency?.code ?? "USD",
-          };
         }
 
         if (!active) return;
@@ -575,35 +528,6 @@ export function BudgetProvider({
       retryingSync.current = false;
     }
   }, [loaded, remoteReady, userId, queueSync]);
-
-  // Guest data is saved on-device; signed-in data is synced only to Supabase.
-  useEffect(() => {
-    if (loaded && !userId) AsyncStorage.setItem(ENTRIES_KEY, JSON.stringify(entries)).catch(() => {});
-  }, [entries, loaded, userId]);
-
-  useEffect(() => {
-    if (loaded && !userId) {
-      AsyncStorage.setItem(RECURRING_KEY, JSON.stringify(recurringRules)).catch((error: unknown) => {
-        console.warn("Unable to save recurring transactions on this device.", error);
-      });
-    }
-  }, [recurringRules, loaded, userId]);
-
-  useEffect(() => {
-    if (loaded && !userId) AsyncStorage.setItem(TAGS_KEY, JSON.stringify(tags)).catch(() => {});
-  }, [tags, loaded, userId]);
-
-  useEffect(() => {
-    if (loaded && !userId) {
-      AsyncStorage.setItem(DESCRIPTIONS_KEY, JSON.stringify(savedDescriptions)).catch((error: unknown) => {
-        console.warn("Unable to save descriptions on this device.", error);
-      });
-    }
-  }, [savedDescriptions, loaded, userId]);
-
-  useEffect(() => {
-    if (loaded && !userId) AsyncStorage.setItem(CURRENCY_KEY, currency).catch(() => {});
-  }, [currency, loaded, userId]);
 
   useEffect(() => {
     if (!loaded || !remoteReady || !userId) return;

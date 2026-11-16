@@ -8,18 +8,17 @@ import { View } from "react-native";
 import LockScreen from "../lib/LockScreen";
 import UndoBar from "../lib/UndoBar";
 import { AuthProvider, useAuth } from "../lib/auth/AuthContext";
-import { BudgetProvider, setDataScope, useBudget } from "../lib/budget";
+import { BudgetProvider, useBudget } from "../lib/budget";
 import { LockProvider, useLock } from "../lib/lock";
 
 // Keep the splash screen up until everything needed for the first screen is ready
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
-// Each account gets its own entries, categories and currency
+// Each account gets a fresh in-memory budget snapshot before cloud data loads.
 function ScopedBudget({ children }: { children: ReactNode }) {
   const { user, status } = useAuth();
   if (status === "loading") return null; // splash stays up while the session is restored
   const scope = user?.id ?? "guest";
-  setDataScope(scope); // must run before BudgetProvider loads its data
   return <BudgetProvider key={scope} userId={user?.id}>{children}</BudgetProvider>;
 }
 

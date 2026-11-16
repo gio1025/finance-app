@@ -142,7 +142,7 @@ export default function Login() {
         >
           <Text style={s.guestButtonText}>Continue without an account</Text>
         </Pressable>
-        <Text style={s.guestNote}>Your budget will be saved on this device.</Text>
+        <Text style={s.guestNote}>Guest budgets are temporary and are not saved.</Text>
       </View>
 
       <View style={s.switchRow}>

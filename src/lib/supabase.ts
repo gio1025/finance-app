@@ -4,10 +4,14 @@ import * as SecureStore from "expo-secure-store";
 import { createClient } from "@supabase/supabase-js";
 import { AppState, Platform } from "react-native";
 
-const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
+const defaultSupabaseUrl = "https://qvqfpwxtujzjffwckhlx.supabase.co";
+const defaultSupabaseKey = "sb_publishable_U_R0JqN_-ixjeY7s2fvoKg_2nS73Hwy";
+
+const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL || defaultSupabaseUrl;
 const supabaseKey =
   process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ??
-  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY ??
+  defaultSupabaseKey;
 
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseKey);
 

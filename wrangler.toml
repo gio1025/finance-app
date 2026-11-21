@@ -1,3 +1,7 @@
 name = "kuripot"
 compatibility_date = "2024-11-01"
 pages_build_output_dir = "dist"
+
+[vars]
+EXPO_PUBLIC_SUPABASE_URL = "https://qvqfpwxtujzjffwckhlx.supabase.co"
+EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "sb_publishable_U_R0JqN_-ixjeY7s2fvoKg_2nS73Hwy"

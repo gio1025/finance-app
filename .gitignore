@@ -30,6 +30,12 @@ yarn-error.*
 firebase-debug.log
 .firebase/
 
+# Cloudflare
+.wrangler/
+
+# Supabase
+supabase/.temp/
+
 # macOS
 .DS_Store
 *.pem

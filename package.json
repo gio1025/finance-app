@@ -51,6 +51,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "build:web": "expo export",
+    "deploy:web": "expo export && npx wrangler pages deploy dist",
+    "pages:preview": "npx wrangler pages dev dist",
     "lint": "expo lint",
     "test:e2e": "playwright test"
   },

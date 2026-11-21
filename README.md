@@ -39,11 +39,56 @@ npm run test:e2e
 By default, Playwright starts the local Expo web app. To run the same tests against the deployed site in PowerShell:
 
 ```powershell
-$env:PLAYWRIGHT_BASE_URL = "https://kuripot-finance.web.app"
+$env:PLAYWRIGHT_BASE_URL = "https://kuripot.pages.dev" # or your Cloudflare Pages domain
 npm run test:e2e
 ```
 
 TypeScript is the recommended language for these tests: it matches the app, catches selector/configuration mistakes early, and is supported directly by Playwright.
+
+## Cloudflare Pages Deployment
+
+The web build can be hosted on [Cloudflare Pages](https://pages.cloudflare.com/) with static routing and custom security headers pre-configured (`public/_headers` and `public/_redirects`).
+
+### Option A: Automatic Git Deployments (Recommended)
+
+1. In the **Cloudflare Dashboard**, navigate to **Workers & Pages** > **Create application** > **Pages** > **Connect to Git**.
+2. Select your repository (`finance-app`).
+3. Set the build configuration:
+   - **Framework preset**: `None`
+   - **Build command**: `npm run build:web`
+   - **Build output directory**: `dist`
+4. Under **Environment variables**, configure:
+   - `NODE_VERSION`: `20`
+   - `EXPO_PUBLIC_SUPABASE_URL`: `<your-supabase-project-url>`
+   - `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`: `<your-supabase-publishable-key>`
+5. Click **Save and Deploy**.
+
+### Option B: CLI Deployment with Wrangler
+
+1. Log in to your Cloudflare account (first time only):
+
+   ```bash
+   npx wrangler login
+   ```
+
+2. Build and deploy:
+
+   ```bash
+   npm run deploy:web
+   ```
+
+3. (Optional) Preview the build locally using Cloudflare's runtime:
+
+   ```bash
+   npm run pages:preview
+   ```
+
+### Supabase URL Configuration for Cloudflare
+
+After your Cloudflare Pages project is created:
+1. In the **Supabase Dashboard**, go to **Authentication** > **URL Configuration**.
+2. Set the **Site URL** to `https://<your-project>.pages.dev` (or your custom domain).
+3. Add `https://<your-project>.pages.dev/auth/callback` and `https://<your-project>.pages.dev/update-password` to **Redirect URLs**.
 
 ## Get a fresh project
 

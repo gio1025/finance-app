@@ -1,3 +1,2 @@
 # Cloudflare Pages SPA fallback
-# Route non-matching requests to index.html with HTTP 200 for client-side routing
-/*    /index.html   200
+/*    /   200

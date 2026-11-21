@@ -58,4 +58,12 @@ function updateReferences(dir) {
 if (fs.existsSync(distDir)) {
   updateReferences(distDir);
   console.log("Updated asset paths in dist for Cloudflare Pages.");
+
+  // Cloudflare Pages serves 404.html for unmatched routes
+  const notFoundHtml = path.join(distDir, "+not-found.html");
+  const error404Html = path.join(distDir, "404.html");
+  if (fs.existsSync(notFoundHtml)) {
+    fs.copyFileSync(notFoundHtml, error404Html);
+    console.log("Created 404.html from +not-found.html for Cloudflare Pages.");
+  }
 }

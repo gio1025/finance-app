@@ -3,14 +3,13 @@ import { useFonts } from "expo-font";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { ReactNode, useEffect, useState } from "react";
-import { View } from "react-native";
+import { ReactNode, useEffect, useMemo, useState } from "react";
+import { Animated, StyleSheet, Text, View } from "react-native";
 import LockScreen from "../lib/LockScreen";
 import UndoBar from "../lib/UndoBar";
 import { AuthProvider, useAuth } from "../lib/auth/AuthContext";
-import { BudgetProvider, useBudget } from "../lib/budget";
+import { BudgetProvider, Palette, useBudget } from "../lib/budget";
 import { LockProvider, useLock } from "../lib/lock";
-import { startQuickLoginSync } from "../lib/quickLoginAuth";
 
 // Keep the splash screen up until everything needed for the first screen is ready
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -30,23 +29,39 @@ function Root() {
   const authenticated = status === "signedIn";
   const canUseApp = authenticated || status === "guest";
   const all = loaded && ready;
-  const [shown, setShown] = useState(false);
+  const [rotation, setRotation] = useState(0);
+  const s = useMemo(() => makeStyles(colors), [colors]);
 
   useEffect(() => {
     if (all) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShown(true);
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [all]);
 
-  // Keep the stored refresh token in sync with Supabase while quick login is enabled.
+  // Spin the icon while loading
   useEffect(() => {
-    void startQuickLoginSync();
-  }, []);
+    if (!all) {
+      const id = setInterval(() => {
+        setRotation((r) => (r + 10) % 360);
+      }, 50);
+      return () => clearInterval(id);
+    }
+  }, [all]);
 
-  // First launch: splash covers this. Later (log in / out): a plain background, no white flash.
-  if (!all) return shown ? <View style={{ flex: 1, backgroundColor: colors.bg }} /> : null;
+  // First launch: splash covers this. Later (log in / out): loading spinner, no white flash.
+  if (!all) return (
+    <View style={s.loading}>
+      <Animated.View
+        style={[
+          s.icon,
+          { transform: [{ rotate: `${rotation}deg` }] },
+        ]}
+      >
+        <Ionicons name="refresh" size={40} color={colors.accent} />
+      </Animated.View>
+      <Text style={s.loadingText}>Loading</Text>
+    </View>
+  );
 
   return (
     <>
@@ -98,3 +113,21 @@ export default function RootLayout() {
     </AuthProvider>
   );
 }
+
+const makeStyles = (C: Palette) =>
+  StyleSheet.create({
+    loading: {
+      flex: 1,
+      alignItems: "center",
+      justifyContent: "center",
+      backgroundColor: C.bg,
+    },
+    icon: {
+      marginBottom: 12,
+    },
+    loadingText: {
+      fontSize: 16,
+      fontWeight: "600",
+      color: C.textSecondary,
+    },
+  });

@@ -387,10 +387,7 @@ function ActivityFilters({
                   <Pressable
                     key={desc}
                     style={s.option}
-                    onPress={() => {
-                      onDescriptionChange(desc);
-                      setAllDescriptionsOpen(false);
-                    }}
+                    onPress={() => onDescriptionChange(desc)}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                   >

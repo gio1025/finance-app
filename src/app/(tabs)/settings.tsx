@@ -1384,72 +1384,82 @@ export default function Settings() {
                 )}
                 {quickLoginStep === "done" && (
                   <View style={s.quickLoginDone}>
-                    <View style={s.quickLoginDoneIcon}>
-                      <Ionicons name="checkmark-circle" size={48} color={C.income} />
+                    <View style={s.doneIconWrap}>
+                      <Ionicons name="checkmark-circle" size={64} color={C.income} />
                     </View>
-                    <Text style={s.quickLoginDoneTitle}>Quick login is active</Text>
-                    <Text style={s.quickLoginDoneSub}>
+                    <Text style={s.doneTitle}>Quick login is active</Text>
+                    <Text style={s.doneSub}>
                       Sign in with your passcode or biometrics instead of your email and password.
                     </Text>
-                    <View style={s.card}>
-                      <View style={s.cardRow}>
-                        <Text style={s.cardLabel}>Signed in as</Text>
-                        <Text style={s.cardValue}>{quickLoginEmail}</Text>
+                    <View style={s.doneCard}>
+                      <View style={s.doneCardRow}>
+                        <View style={s.doneCardIcon}>
+                          <Ionicons name="person" size={20} color={C.accent} />
+                        </View>
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.doneCardLabel}>Signed in as</Text>
+                          <Text style={s.doneCardValue}>{quickLoginEmail}</Text>
+                        </View>
+                        <Ionicons name="create-outline" size={18} color={C.muted} />
                       </View>
                     </View>
-                    <Pressable style={s.manageRow} onPress={handleChangePin} accessibilityRole="button">
-                      <View style={{ flex: 1 }}>
-                        <Text style={s.manageRowTitle}>Change passcode</Text>
-                        <Text style={s.manageRowSub}>
-                          Your current passcode is required to set a new one.
-                        </Text>
-                      </View>
-                      <Ionicons name="create-outline" size={20} color={C.muted} />
-                    </Pressable>
-                    {quickLoginBiometricAvailable && (
+                    <View style={s.doneActions}>
                       <Pressable
-                        style={s.manageRow}
-                        onPress={handleToggleBiometrics}
+                        style={[s.manageRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }]}
+                        onPress={handleChangePin}
                         accessibilityRole="button"
-                        accessibilityState={{ checked: quickLoginBiometricsEnabled }}
                       >
                         <View style={{ flex: 1 }}>
-                          <Text style={s.manageRowTitle}>Biometrics</Text>
+                          <Text style={s.manageRowTitle}>Change passcode</Text>
                           <Text style={s.manageRowSub}>
-                            {quickLoginBiometricsEnabled ? "Enabled" : "Available"}
+                            Your current passcode is required to set a new one.
                           </Text>
                         </View>
-                        <Ionicons
-                          name={quickLoginBiometricsEnabled ? "checkbox" : "checkbox-outline"}
-                          size={24}
-                          color={quickLoginBiometricsEnabled ? C.accent : C.muted}
-                        />
+                        <Ionicons name="create-outline" size={20} color={C.muted} />
                       </Pressable>
-                    )}
-                    <Pressable
-                      style={s.dangerBtn}
-                      onPress={() => {
-                        setQuickLoginOpen(false);
-                        confirmAction(
-                          "Remove quick login?",
-                          "You will need to sign in with email and password again.",
-                          "Remove",
-                          handleRemoveQuickLogin
-                        );
-                      }}
-                    >
-                      <Ionicons name="trash-outline" size={18} color={C.expense} />
-                      <Text style={s.dangerText}>Remove quick login</Text>
-                    </Pressable>
-                    <View style={s.descriptionActions}>
+                      {quickLoginBiometricAvailable && (
+                        <Pressable
+                          style={s.manageRow}
+                          onPress={handleToggleBiometrics}
+                          accessibilityRole="button"
+                          accessibilityState={{ checked: quickLoginBiometricsEnabled }}
+                        >
+                          <View style={{ flex: 1 }}>
+                            <Text style={s.manageRowTitle}>Biometrics</Text>
+                            <Text style={s.manageRowSub}>
+                              {quickLoginBiometricsEnabled ? "Enabled" : "Available"}
+                            </Text>
+                          </View>
+                          <Ionicons
+                            name={quickLoginBiometricsEnabled ? "checkbox" : "checkbox-outline"}
+                            size={24}
+                            color={quickLoginBiometricsEnabled ? C.accent : C.muted}
+                          />
+                        </Pressable>
+                      )}
                       <Pressable
-                        style={s.descriptionCancel}
-                        onPress={() => setQuickLoginOpen(false)}
-                        accessibilityRole="button"
+                        style={s.dangerBtn}
+                        onPress={() => {
+                          setQuickLoginOpen(false);
+                          confirmAction(
+                            "Remove quick login?",
+                            "You will need to sign in with email and password again.",
+                            "Remove",
+                            handleRemoveQuickLogin
+                          );
+                        }}
                       >
-                        <Text style={s.descriptionCancelText}>Done</Text>
+                        <Ionicons name="trash-outline" size={18} color={C.expense} />
+                        <Text style={s.dangerText}>Remove quick login</Text>
                       </Pressable>
                     </View>
+                    <Pressable
+                      style={s.doneClose}
+                      onPress={() => setQuickLoginOpen(false)}
+                      accessibilityRole="button"
+                    >
+                      <Text style={s.doneCloseText}>Done</Text>
+                    </Pressable>
                   </View>
                 )}
               </Pressable>
@@ -2353,27 +2363,75 @@ const makeStyles = (C: Palette) => {
       alignItems: "center",
       gap: space.md,
       marginTop: space.lg,
+      paddingBottom: space.xl,
     },
-    quickLoginDoneIcon: {
-      width: 72,
-      height: 72,
-      borderRadius: 36,
+    doneIconWrap: {
+      width: 96,
+      height: 96,
+      borderRadius: 48,
       backgroundColor: C.incomeSoft ?? C.income,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: space.sm,
     },
-    quickLoginDoneTitle: {
-      fontSize: 20,
+    doneTitle: {
+      fontSize: 22,
       fontWeight: "800",
       color: C.ink,
       textAlign: "center",
     },
-    quickLoginDoneSub: {
+    doneSub: {
       fontSize: 15,
       color: C.textSecondary,
       textAlign: "center",
       lineHeight: 22,
+      maxWidth: 280,
+    },
+    doneCard: {
+      backgroundColor: C.card,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: C.line,
+      padding: space.lg,
+      width: "100%",
+      maxWidth: 300,
+      marginTop: space.md,
+    },
+    doneCardRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md,
+    },
+    doneCardIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 20,
+      backgroundColor: C.incomeSoft ?? C.income,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    doneCardLabel: {
+      fontSize: 13,
+      fontWeight: "600",
+      color: C.textTertiary,
+    },
+    doneCardValue: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: C.ink,
+    },
+    doneActions: {
+      marginTop: space.md,
+      width: "100%",
+      maxWidth: 300,
+    },
+    doneClose: {
+      marginTop: space.lg,
+    },
+    doneCloseText: {
+      fontSize: 16,
+      fontWeight: "700",
+      color: C.accent,
     },
     cardRow: {
       flexDirection: "row",

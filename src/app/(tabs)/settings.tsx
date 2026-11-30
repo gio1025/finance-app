@@ -1089,7 +1089,10 @@ export default function Settings() {
                 {quickLoginStep === "confirm" && (
                   <View style={s.quickLoginForm}>
                     <View style={s.quickLoginCard}>
-                      <Text style={s.quickLoginLabel}>Confirm passcode</Text>
+                      <View style={s.pinIconWrap}>
+                        <Ionicons name="lock-closed" size={44} color={C.onAccent} />
+                      </View>
+                      <Text style={s.pinTitle}>Confirm passcode</Text>
                       <Text style={s.quickLoginInputHelper}>
                         Enter it again to confirm.
                       </Text>
@@ -1153,7 +1156,7 @@ export default function Settings() {
                       <View style={s.biometricIconWrap}>
                         <Ionicons name="finger-print" size={44} color={C.onAccent} />
                       </View>
-                      <Text style={s.biometricTitle}>Add biometrics?</Text>
+                      <Text style={s.pinTitle}>Add biometrics?</Text>
                       <Text style={s.quickLoginInputHelper}>
                         Use face or fingerprint to confirm your identity instead of entering the passcode.
                       </Text>
@@ -1204,7 +1207,10 @@ export default function Settings() {
                 {quickLoginStep === "change-current" && (
                   <View style={s.quickLoginForm}>
                     <View style={s.quickLoginCard}>
-                      <Text style={s.quickLoginLabel}>Change passcode</Text>
+                      <View style={s.pinIconWrap}>
+                        <Ionicons name="lock-closed" size={44} color={C.onAccent} />
+                      </View>
+                      <Text style={s.pinTitle}>Change passcode</Text>
                       <Text style={s.quickLoginInputHelper}>
                         Enter your current passcode.
                       </Text>
@@ -1265,7 +1271,10 @@ export default function Settings() {
                 {quickLoginStep === "change-new" && (
                   <View style={s.quickLoginForm}>
                     <View style={s.quickLoginCard}>
-                      <Text style={s.quickLoginLabel}>Create passcode</Text>
+                      <View style={s.pinIconWrap}>
+                        <Ionicons name="lock-closed" size={44} color={C.onAccent} />
+                      </View>
+                      <Text style={s.pinTitle}>Create passcode</Text>
                       <Text style={s.quickLoginInputHelper}>
                         Choose 4 new digits.
                       </Text>
@@ -2193,6 +2202,7 @@ const makeStyles = (C: Palette) => {
       borderWidth: 1,
       borderColor: C.hairline,
       padding: space.xl,
+      alignItems: "center",
     },
     quickLoginLabel: { fontSize: 18, fontWeight: "800", color: C.ink, marginBottom: space.xs },
     quickLoginInputHelper: { fontSize: 14, color: C.muted, marginBottom: space.md },
@@ -2225,7 +2235,7 @@ const makeStyles = (C: Palette) => {
     },
     quickLoginDigitFilled: {
       borderColor: C.accent,
-      backgroundColor: C.accent,
+      backgroundColor: C.accentSoft,
     },
     quickLoginToggle: {
       flexDirection: "row",
@@ -2239,13 +2249,13 @@ const makeStyles = (C: Palette) => {
     },
     quickLoginToggleActive: {
       borderColor: C.accent,
-      backgroundColor: C.accent,
+      backgroundColor: C.accentSoft,
     },
     pinIconWrap: {
       width: 72,
       height: 72,
       borderRadius: 36,
-      backgroundColor: C.accent,
+      backgroundColor: C.accentSoft,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: space.md,
@@ -2257,7 +2267,7 @@ const makeStyles = (C: Palette) => {
       width: 72,
       height: 72,
       borderRadius: 36,
-      backgroundColor: C.accent,
+      backgroundColor: C.accentSoft,
       alignItems: "center",
       justifyContent: "center",
       marginBottom: space.md,
@@ -2331,7 +2341,7 @@ const makeStyles = (C: Palette) => {
     },
     quickLoginStepCircleActive: {
       borderColor: C.accent,
-      backgroundColor: C.accent,
+      backgroundColor: C.accentSoft,
     },
     quickLoginStepLine: {
       width: 16,

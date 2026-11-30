@@ -74,6 +74,7 @@ export type Palette = {
   textSecondary: string;
   textTertiary: string;
   accent: string;
+  accentSoft: string;
   onAccent: string;
   positive: string;
   negative: string;

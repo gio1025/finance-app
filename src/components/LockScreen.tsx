@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ScrollView, Pressable, StyleSheet, Text, View } from "react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, Pressable, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import PinPad from "../lib/PinPad";
 import { Palette, useBudget } from "../lib/budget";
@@ -28,6 +28,7 @@ export default function QuickLoginLockScreen({
 }: Props) {
   const { colors: C } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
+  const [showPasscode, setShowPasscode] = useState(false);
   const [biometricBusy, setBiometricBusy] = useState(false);
   const biometricInFlight = useRef(false);
   const [now, setNow] = useState(0);
@@ -114,46 +115,58 @@ export default function QuickLoginLockScreen({
               <Text style={s.errorText}>{shownError}</Text>
             </View>
           )}
-          <PinPad
-            title="Enter your passcode"
-            subtitle="4 digits"
-            error=""
-            disabled={disabled}
-            biometricDisabled={biometricBusy}
-            pinLength={4}
-            onComplete={handleComplete}
-            onBiometric={biometricEnabled && !disabled ? handleBiometric : undefined}
-          />
-          <View style={s.divider}>
-            <View style={s.dividerLine} />
-            <Text style={s.dividerText}>Or</Text>
-            <View style={s.dividerLine} />
-          </View>
-          <Pressable
-            style={[s.biometricButton, biometricBusy && s.biometricButtonBusy]}
-            onPress={biometricEnabled && !disabled ? handleBiometric : undefined}
-            disabled={!biometricEnabled || disabled || biometricBusy}
-            accessibilityRole="button"
-            accessibilityLabel={biometricBusy ? "Verifying biometrics…" : "Unlock with biometrics"}
-          >
-            <Ionicons
-              name={biometricBusy ? "reload-circle" : "finger-print"}
-              size={22}
-              color={C.onAccent}
-              style={biometricBusy ? s.biometricLoader : undefined}
-            />
-            <Text style={[s.biometricButtonText, biometricBusy && s.biometricButtonBusyText]}>
-              {biometricBusy ? "Verifying…" : "Use biometrics"}
-            </Text>
-          </Pressable>
-          <Pressable
-            onPress={handleForgot}
-            hitSlop={12}
-            style={s.forgot}
-            accessibilityRole="button"
-          >
-            <Text style={s.forgotText}>Forgot passcode? Sign in with password</Text>
-          </Pressable>
+          {!showPasscode && biometricEnabled && biometricAvailable && !disabled && (
+            <Pressable
+              style={[s.biometricButton, biometricBusy && s.biometricButtonBusy]}
+              onPress={handleBiometric}
+              disabled={biometricBusy}
+              accessibilityRole="button"
+              accessibilityLabel={biometricBusy ? "Verifying biometrics…" : "Unlock with biometrics"}
+            >
+              <Ionicons
+                name={biometricBusy ? "reload-circle" : "finger-print"}
+                size={22}
+                color={C.onAccent}
+                style={biometricBusy ? s.biometricLoader : undefined}
+              />
+              <Text style={[s.biometricButtonText, biometricBusy && s.biometricButtonBusyText]}>
+                {biometricBusy ? "Verifying…" : "Unlock with biometrics"}
+              </Text>
+            </Pressable>
+          )}
+          {!showPasscode && !disabled && (
+            <Pressable
+              style={s.passcodeButton}
+              onPress={() => setShowPasscode(true)}
+              accessibilityRole="button"
+              accessibilityLabel="Enter passcode"
+            >
+              <Ionicons name="lock-closed" size={20} color={C.ink} />
+              <Text style={s.passcodeButtonText}>Enter passcode</Text>
+            </Pressable>
+          )}
+          {showPasscode && !disabled && (
+            <>
+              <PinPad
+                title="Enter your passcode"
+                subtitle="4 digits"
+                error={shownError}
+                disabled={disabled}
+                biometricDisabled={biometricBusy}
+                pinLength={4}
+                onComplete={handleComplete}
+                onBiometric={biometricEnabled && !disabled ? handleBiometric : undefined}
+              />
+              <Pressable
+                onPress={handleForgot}
+                hitSlop={12}
+                style={s.forgot}
+                accessibilityRole="button"
+              >
+                <Text style={s.forgotText}>Sign in with password</Text>
+              </Pressable>
+            </>
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>
@@ -230,14 +243,6 @@ const makeStyles = (C: Palette) =>
       color: C.expense,
       textAlign: "center",
     },
-    divider: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 12,
-      width: "100%",
-    },
-    dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: C.hairline },
-    dividerText: { fontSize: 12, color: C.textTertiary, fontWeight: "600" },
     biometricButton: {
       flexDirection: "row",
       alignItems: "center",
@@ -261,6 +266,19 @@ const makeStyles = (C: Palette) =>
     },
     biometricButtonBusyText: { color: C.onAccent },
     biometricLoader: {},
+    passcodeButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      minHeight: 48,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: C.line,
+      backgroundColor: C.card,
+      width: "100%",
+    },
+    passcodeButtonText: { fontSize: 15, fontWeight: "700", color: C.ink },
     forgot: { padding: 6 },
     forgotText: {
       fontSize: 14,

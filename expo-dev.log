@@ -1,0 +1,25 @@
+env: load .env
+env: export EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY EXPO_PUBLIC_SUPABASE_URL
+Starting project at C:\Users\gioba\Desktop\Projects\finance-app
+Using src/app as the root directory for Expo Router.
+React Compiler enabled
+Starting Metro Bundler
+
+Waiting on http://localhost:5555
+
+An update for expo is available: 58.0.25 → ~58.0.26
+3 other packages may need updating. Run npx expo install --check for details.
+Logs for your project will appear below.
+Web Bundled 630ms node_modules\expo-router\entry.js (678 modules)
+λ Bundled 674ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (1112 modules)
+λ Bundled 3ms src\app\(tabs)\index.tsx (1 module)
+λ Bundled 60ms node_modules\expo\node_modules\@expo\cli\node_modules\@expo\router-server\node\render.js (1 module)
+Web Bundled 436ms node_modules\expo-router\entry.js (1 module)
+λ Bundled 2ms src\app\(tabs)\index.tsx (1 module)
+Web Bundled 287ms node_modules\expo-router\entry.js (653 modules)
+Web  INFO  %cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold
+Web  WARN  ObjectMultiplex - orphaned data for stream "publicConfig"
+Web  DEBUG  [Error: MetaMask: Disconnected from chain. Attempting to connect.]
+Web Bundled 425ms src\app\_layout.tsx (790 modules)
+Web Bundled 212ms src\app\index.tsx (458 modules)
+Web Bundled 146ms src\app\login.tsx (890 modules)

@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Pressable, StyleSheet, Text, View } from "react-native";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { SafeAreaView } from "react-native-safe-area-context";
 import PinPad from "../lib/PinPad";
 import { Palette, useBudget } from "../lib/budget";
@@ -28,6 +28,7 @@ export default function QuickLoginLockScreen({
   const s = useMemo(() => makeStyles(C), [C]);
   const [showPasscode, setShowPasscode] = useState(false);
   const [biometricBusy, setBiometricBusy] = useState(false);
+  const [success, setSuccess] = useState(false);
   const biometricInFlight = useRef(false);
   const [now, setNow] = useState(0);
 
@@ -71,6 +72,7 @@ export default function QuickLoginLockScreen({
   }, [biometricEnabled, biometricAvailable, handleBiometric]);
 
   const handleComplete = async (passcode: string) => {
+    setSuccess(true);
     try {
       await onVerify(passcode);
     } catch {
@@ -106,6 +108,14 @@ export default function QuickLoginLockScreen({
             <View style={s.errorBanner}>
               <Ionicons name="alert-circle-outline" size={18} color={C.expense} />
               <Text style={s.errorText}>{shownError}</Text>
+            </View>
+          )}
+          {success && (
+            <View style={s.successWrap}>
+              <View style={s.successIcon}>
+                <Ionicons name="checkmark-circle" size={64} color={C.income} />
+              </View>
+              <Text style={s.successTitle}>Welcome back</Text>
             </View>
           )}
           {!showPasscode && biometricEnabled && biometricAvailable && !disabled && (
@@ -269,5 +279,24 @@ const makeStyles = (C: Palette) =>
       fontWeight: "600",
       color: C.muted,
       textDecorationLine: "underline",
+    },
+    successWrap: {
+      alignItems: "center",
+      gap: 12,
+      paddingTop: 10,
+    },
+    successIcon: {
+      width: 96,
+      height: 96,
+      borderRadius: 48,
+      backgroundColor: C.incomeSoft ?? C.income,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    successTitle: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: C.ink,
+      textAlign: "center",
     },
   });

@@ -965,9 +965,9 @@ export default function Settings() {
                     </Text>
                     <View style={s.quickLoginStepper}>
                       {[
-                        { key: "pin", label: "Passcode" },
-                        { key: "biometric", label: "Biometrics" },
-                        { key: "done", label: "Done" },
+                        { key: "pin", label: "Passcode", icon: "lock-closed" },
+                        { key: "biometric", label: "Biometrics", icon: "finger-print" },
+                        { key: "done", label: "Done", icon: "checkmark-circle" },
                       ].map((step, i) => {
                         const isLast = i === 2;
                         const active =
@@ -984,9 +984,11 @@ export default function Settings() {
                           <View key={step.key} style={[s.quickLoginStep, active && s.quickLoginStepActive]}>
                             <View style={[s.quickLoginStepCircle, active && s.quickLoginStepCircleActive]}>
                               {completed ? (
-                                <Ionicons name="checkmark" size={12} color={C.onAccent} />
+                                <Ionicons name="checkmark" size={14} color={C.onAccent} />
+                              ) : active ? (
+                                <Ionicons name={step.icon as any} size={14} color={C.accent} />
                               ) : (
-                                <Text style={s.quickLoginStepText}>{i + 1}</Text>
+                                <Ionicons name={step.icon as any} size={14} color={C.muted} />
                               )}
                             </View>
                             {!isLast && (
@@ -1145,7 +1147,10 @@ export default function Settings() {
                 {quickLoginStep === "biometric" && (
                   <View style={s.quickLoginForm}>
                     <View style={s.quickLoginCard}>
-                      <Text style={s.quickLoginLabel}>Add biometrics?</Text>
+                      <View style={s.biometricIconWrap}>
+                        <Ionicons name="finger-print" size={44} color={C.onAccent} />
+                      </View>
+                      <Text style={s.biometricTitle}>Add biometrics?</Text>
                       <Text style={s.quickLoginInputHelper}>
                         Use face or fingerprint to confirm your identity instead of entering the passcode.
                       </Text>
@@ -1155,11 +1160,7 @@ export default function Settings() {
                         accessibilityRole="button"
                         accessibilityState={{ checked: quickLoginEnableBiometric }}
                       >
-                        <Ionicons
-                          name={quickLoginEnableBiometric ? "checkbox" : "checkbox-outline"}
-                          size={24}
-                          color={quickLoginEnableBiometric ? C.onAccent : C.muted}
-                        />
+                        <View style={[s.biometricToggleThumb, { backgroundColor: quickLoginEnableBiometric ? C.onAccent : C.canvas }]} />
                         <View style={{ flex: 1 }}>
                           <Text style={s.quickLoginToggleText}>
                             {quickLoginEnableBiometric ? "Enable biometrics" : "Skip biometrics"}
@@ -2229,6 +2230,22 @@ const makeStyles = (C: Palette) => {
     },
     quickLoginToggleText: { fontSize: 16, fontWeight: "700", color: C.ink },
     quickLoginToggleSub: { fontSize: 13, color: C.muted },
+    biometricIconWrap: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: C.accent,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: space.md,
+    },
+    biometricTitle: { fontSize: 20, fontWeight: "800", color: C.ink, textAlign: "center" },
+    biometricToggleThumb: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      backgroundColor: C.canvas,
+    },
     descriptionName: { flex: 1, fontSize: 15, fontWeight: "500", color: C.ink },
     descriptionIcon: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
     grabber: {

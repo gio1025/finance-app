@@ -1025,7 +1025,10 @@ export default function Settings() {
                 {quickLoginStep === "pin" && (
                   <View style={s.quickLoginForm}>
                     <View style={s.quickLoginCard}>
-                      <Text style={s.quickLoginLabel}>Create passcode</Text>
+                      <View style={s.pinIconWrap}>
+                        <Ionicons name="lock-closed" size={44} color={C.onAccent} />
+                      </View>
+                      <Text style={s.pinTitle}>Create passcode</Text>
                       <Text style={s.quickLoginInputHelper}>
                         Choose 4 digits you’ll use to unlock KuriPot quickly.
                       </Text>
@@ -2238,6 +2241,16 @@ const makeStyles = (C: Palette) => {
       borderColor: C.accent,
       backgroundColor: C.accent,
     },
+    pinIconWrap: {
+      width: 72,
+      height: 72,
+      borderRadius: 36,
+      backgroundColor: C.accent,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: space.md,
+    },
+    pinTitle: { fontSize: 20, fontWeight: "800", color: C.ink, textAlign: "center" },
     quickLoginToggleText: { fontSize: 16, fontWeight: "700", color: C.ink },
     quickLoginToggleSub: { fontSize: 13, color: C.muted },
     biometricIconWrap: {

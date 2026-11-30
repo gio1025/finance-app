@@ -114,7 +114,7 @@ export default function Settings() {
   const [quickLoginNewPin, setQuickLoginNewPin] = useState("");
   const [quickLoginEnableBiometric, setQuickLoginEnableBiometric] = useState(false);
   const [quickLoginError, setQuickLoginError] = useState("");
-  const [, setQuickLoginLoading] = useState(false);
+  const [quickLoginLoading, setQuickLoginLoading] = useState(false);
   const [quickLoginEmail, setQuickLoginEmail] = useState("");
   const [quickLoginEnabled, setQuickLoginEnabled] = useState(false);
   const [quickLoginBiometricsEnabled, setQuickLoginBiometricsEnabled] = useState(false);
@@ -969,6 +969,7 @@ export default function Settings() {
                         { key: "biometric", label: "Biometrics" },
                         { key: "done", label: "Done" },
                       ].map((step, i) => {
+                        const isLast = i === 2;
                         const active =
                           quickLoginStep === step.key ||
                           (quickLoginStep === "done" && step.key === "done") ||
@@ -988,6 +989,14 @@ export default function Settings() {
                                 <Text style={s.quickLoginStepText}>{i + 1}</Text>
                               )}
                             </View>
+                            {!isLast && (
+                              <View
+                                style={[
+                                  s.quickLoginStepLine,
+                                  (completed || active) && s.quickLoginStepLineActive,
+                                ]}
+                              />
+                            )}
                             <Text style={[s.quickLoginStepLabel, active && s.quickLoginStepLabelActive]}>
                               {step.label}
                             </Text>
@@ -1013,23 +1022,40 @@ export default function Settings() {
                 </View>
                 {quickLoginStep === "pin" && (
                   <View style={s.quickLoginForm}>
-                    <Text style={s.quickLoginLabel}>Create passcode</Text>
-                    <TextInput
-                      style={s.quickLoginInput}
-                      value={quickLoginPin}
-                      onChangeText={setQuickLoginPin}
-                      placeholder="4 digits"
-                      placeholderTextColor={C.muted}
-                      keyboardType="numeric"
-                      maxLength={4}
-                      autoCorrect={false}
-                      autoCapitalize="none"
-                      returnKeyType="done"
-                      accessibilityLabel="Passcode"
-                    />
+                    <View style={s.quickLoginCard}>
+                      <Text style={s.quickLoginLabel}>Create passcode</Text>
+                      <Text style={s.quickLoginInputHelper}>
+                        Choose 4 digits you’ll use to unlock KuriPot quickly.
+                      </Text>
+                      <TextInput
+                        style={s.quickLoginInput}
+                        value={quickLoginPin}
+                        onChangeText={setQuickLoginPin}
+                        placeholder="••••"
+                        placeholderTextColor={C.muted}
+                        keyboardType="numeric"
+                        maxLength={4}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        returnKeyType="done"
+                        accessibilityLabel="Passcode"
+                      />
+                      <View style={s.quickLoginDigitRow}>
+                        {[0, 1, 2, 3].map((i) => (
+                          <View
+                            key={i}
+                            style={[
+                              s.quickLoginDigit,
+                              i < quickLoginPin.length && s.quickLoginDigitFilled,
+                            ]}
+                          />
+                        ))}
+                      </View>
+                    </View>
                     {!!quickLoginError && (
-                      <View style={s.importErrorWrap}>
-                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      <View style={s.errorBanner}>
+                        <Ionicons name="alert-circle-outline" size={18} color={C.expense} />
+                        <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
                     <View style={s.descriptionActions}>
@@ -1044,32 +1070,53 @@ export default function Settings() {
                         style={[s.descriptionSave, { backgroundColor: C.accent }]}
                         onPress={handleQuickLoginPinComplete}
                         accessibilityRole="button"
-                        disabled={quickLoginPin.length < 4}
+                        disabled={quickLoginPin.length < 4 || quickLoginLoading}
                       >
-                        <Text style={s.descriptionSaveText}>Next</Text>
+                        {quickLoginLoading ? (
+                          <Ionicons name="reload-circle" size={18} color={C.onAccent} style={s.saveLoader} />
+                        ) : (
+                          <Text style={s.descriptionSaveText}>Next</Text>
+                        )}
                       </Pressable>
                     </View>
                   </View>
                 )}
                 {quickLoginStep === "confirm" && (
                   <View style={s.quickLoginForm}>
-                    <Text style={s.quickLoginLabel}>Confirm passcode</Text>
-                    <TextInput
-                      style={s.quickLoginInput}
-                      value={quickLoginConfirmPin}
-                      onChangeText={setQuickLoginConfirmPin}
-                      placeholder="4 digits"
-                      placeholderTextColor={C.muted}
-                      keyboardType="numeric"
-                      maxLength={4}
-                      autoCorrect={false}
-                      autoCapitalize="none"
-                      returnKeyType="done"
-                      accessibilityLabel="Confirm passcode"
-                    />
+                    <View style={s.quickLoginCard}>
+                      <Text style={s.quickLoginLabel}>Confirm passcode</Text>
+                      <Text style={s.quickLoginInputHelper}>
+                        Enter it again to confirm.
+                      </Text>
+                      <TextInput
+                        style={s.quickLoginInput}
+                        value={quickLoginConfirmPin}
+                        onChangeText={setQuickLoginConfirmPin}
+                        placeholder="••••"
+                        placeholderTextColor={C.muted}
+                        keyboardType="numeric"
+                        maxLength={4}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        returnKeyType="done"
+                        accessibilityLabel="Confirm passcode"
+                      />
+                      <View style={s.quickLoginDigitRow}>
+                        {[0, 1, 2, 3].map((i) => (
+                          <View
+                            key={i}
+                            style={[
+                              s.quickLoginDigit,
+                              i < quickLoginConfirmPin.length && s.quickLoginDigitFilled,
+                            ]}
+                          />
+                        ))}
+                      </View>
+                    </View>
                     {!!quickLoginError && (
-                      <View style={s.importErrorWrap}>
-                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      <View style={s.errorBanner}>
+                        <Ionicons name="alert-circle-outline" size={18} color={C.expense} />
+                        <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
                     <View style={s.descriptionActions}>
@@ -1084,34 +1131,47 @@ export default function Settings() {
                         style={[s.descriptionSave, { backgroundColor: C.accent }]}
                         onPress={handleQuickLoginConfirm}
                         accessibilityRole="button"
-                        disabled={quickLoginConfirmPin.length < 4}
+                        disabled={quickLoginConfirmPin.length < 4 || quickLoginLoading}
                       >
-                        <Text style={s.descriptionSaveText}>Next</Text>
+                        {quickLoginLoading ? (
+                          <Ionicons name="reload-circle" size={18} color={C.onAccent} style={s.saveLoader} />
+                        ) : (
+                          <Text style={s.descriptionSaveText}>Next</Text>
+                        )}
                       </Pressable>
                     </View>
                   </View>
                 )}
                 {quickLoginStep === "biometric" && (
                   <View style={s.quickLoginForm}>
-                    <Text style={s.quickLoginLabel}>Add facial recognition?</Text>
-                    <Text style={s.note}>
-                      Use face or fingerprint to confirm your identity instead of entering the passcode.
-                    </Text>
-                    <Pressable
-                      style={s.quickLoginToggle}
-                      onPress={() => setQuickLoginEnableBiometric((v) => !v)}
-                      accessibilityRole="button"
-                      accessibilityState={{ checked: quickLoginEnableBiometric }}
-                    >
-                      <Ionicons
-                        name={quickLoginEnableBiometric ? "checkbox" : "checkbox-outline"}
-                        size={24}
-                        color={quickLoginEnableBiometric ? C.accent : C.muted}
-                      />
-                      <Text style={s.quickLoginToggleText}>
-                        {quickLoginEnableBiometric ? "Enable biometrics" : "Skip biometrics"}
+                    <View style={s.quickLoginCard}>
+                      <Text style={s.quickLoginLabel}>Add biometrics?</Text>
+                      <Text style={s.quickLoginInputHelper}>
+                        Use face or fingerprint to confirm your identity instead of entering the passcode.
                       </Text>
-                    </Pressable>
+                      <Pressable
+                        style={[s.quickLoginToggle, quickLoginEnableBiometric && s.quickLoginToggleActive]}
+                        onPress={() => setQuickLoginEnableBiometric((v) => !v)}
+                        accessibilityRole="button"
+                        accessibilityState={{ checked: quickLoginEnableBiometric }}
+                      >
+                        <Ionicons
+                          name={quickLoginEnableBiometric ? "checkbox" : "checkbox-outline"}
+                          size={24}
+                          color={quickLoginEnableBiometric ? C.onAccent : C.muted}
+                        />
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.quickLoginToggleText}>
+                            {quickLoginEnableBiometric ? "Enable biometrics" : "Skip biometrics"}
+                          </Text>
+                          <Text style={s.quickLoginToggleSub}>
+                            {quickLoginEnableBiometric
+                              ? "Face ID / fingerprint will unlock your account"
+                              : "Passcode only"}
+                          </Text>
+                        </View>
+                      </Pressable>
+                    </View>
                     <View style={s.descriptionActions}>
                       <Pressable
                         style={s.descriptionCancel}
@@ -1124,34 +1184,55 @@ export default function Settings() {
                         style={[s.descriptionSave, { backgroundColor: C.accent }]}
                         onPress={handleSetupQuickLogin}
                         accessibilityRole="button"
+                        disabled={quickLoginLoading}
                       >
-                        <Text style={s.descriptionSaveText}>
-                          {quickLoginEnableBiometric ? "Set up with biometrics" : "Set up passcode"}
-                        </Text>
+                        {quickLoginLoading ? (
+                          <Ionicons name="reload-circle" size={18} color={C.onAccent} style={s.saveLoader} />
+                        ) : (
+                          <Text style={s.descriptionSaveText}>
+                            {quickLoginEnableBiometric ? "Set up with biometrics" : "Set up passcode"}
+                          </Text>
+                        )}
                       </Pressable>
                     </View>
                   </View>
                 )}
                 {quickLoginStep === "change-current" && (
                   <View style={s.quickLoginForm}>
-                    <Text style={s.quickLoginLabel}>Change passcode</Text>
-                    <Text style={s.note}>Enter your current passcode.</Text>
-                    <TextInput
-                      style={s.quickLoginInput}
-                      value={quickLoginCurrentPin}
-                      onChangeText={setQuickLoginCurrentPin}
-                      placeholder="4 digits"
-                      placeholderTextColor={C.muted}
-                      keyboardType="numeric"
-                      maxLength={4}
-                      autoCorrect={false}
-                      autoCapitalize="none"
-                      returnKeyType="done"
-                      accessibilityLabel="Current passcode"
-                    />
+                    <View style={s.quickLoginCard}>
+                      <Text style={s.quickLoginLabel}>Change passcode</Text>
+                      <Text style={s.quickLoginInputHelper}>
+                        Enter your current passcode.
+                      </Text>
+                      <TextInput
+                        style={s.quickLoginInput}
+                        value={quickLoginCurrentPin}
+                        onChangeText={setQuickLoginCurrentPin}
+                        placeholder="••••"
+                        placeholderTextColor={C.muted}
+                        keyboardType="numeric"
+                        maxLength={4}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        returnKeyType="done"
+                        accessibilityLabel="Current passcode"
+                      />
+                      <View style={s.quickLoginDigitRow}>
+                        {[0, 1, 2, 3].map((i) => (
+                          <View
+                            key={i}
+                            style={[
+                              s.quickLoginDigit,
+                              i < quickLoginCurrentPin.length && s.quickLoginDigitFilled,
+                            ]}
+                          />
+                        ))}
+                      </View>
+                    </View>
                     {!!quickLoginError && (
-                      <View style={s.importErrorWrap}>
-                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      <View style={s.errorBanner}>
+                        <Ionicons name="alert-circle-outline" size={18} color={C.expense} />
+                        <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
                     <View style={s.descriptionActions}>
@@ -1166,33 +1247,53 @@ export default function Settings() {
                         style={[s.descriptionSave, { backgroundColor: C.accent }]}
                         onPress={handleChangeCurrentPin}
                         accessibilityRole="button"
-                        disabled={quickLoginCurrentPin.length < 4}
+                        disabled={quickLoginCurrentPin.length < 4 || quickLoginLoading}
                       >
-                        <Text style={s.descriptionSaveText}>Next</Text>
+                        {quickLoginLoading ? (
+                          <Ionicons name="reload-circle" size={18} color={C.onAccent} style={s.saveLoader} />
+                        ) : (
+                          <Text style={s.descriptionSaveText}>Next</Text>
+                        )}
                       </Pressable>
                     </View>
                   </View>
                 )}
                 {quickLoginStep === "change-new" && (
                   <View style={s.quickLoginForm}>
-                    <Text style={s.quickLoginLabel}>Create passcode</Text>
-                    <Text style={s.note}>Choose 4 new digits.</Text>
-                    <TextInput
-                      style={s.quickLoginInput}
-                      value={quickLoginNewPin}
-                      onChangeText={setQuickLoginNewPin}
-                      placeholder="4 digits"
-                      placeholderTextColor={C.muted}
-                      keyboardType="numeric"
-                      maxLength={4}
-                      autoCorrect={false}
-                      autoCapitalize="none"
-                      returnKeyType="done"
-                      accessibilityLabel="New passcode"
-                    />
+                    <View style={s.quickLoginCard}>
+                      <Text style={s.quickLoginLabel}>Create passcode</Text>
+                      <Text style={s.quickLoginInputHelper}>
+                        Choose 4 new digits.
+                      </Text>
+                      <TextInput
+                        style={s.quickLoginInput}
+                        value={quickLoginNewPin}
+                        onChangeText={setQuickLoginNewPin}
+                        placeholder="••••"
+                        placeholderTextColor={C.muted}
+                        keyboardType="numeric"
+                        maxLength={4}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        returnKeyType="done"
+                        accessibilityLabel="New passcode"
+                      />
+                      <View style={s.quickLoginDigitRow}>
+                        {[0, 1, 2, 3].map((i) => (
+                          <View
+                            key={i}
+                            style={[
+                              s.quickLoginDigit,
+                              i < quickLoginNewPin.length && s.quickLoginDigitFilled,
+                            ]}
+                          />
+                        ))}
+                      </View>
+                    </View>
                     {!!quickLoginError && (
-                      <View style={s.importErrorWrap}>
-                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      <View style={s.errorBanner}>
+                        <Ionicons name="alert-circle-outline" size={18} color={C.expense} />
+                        <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
                     <View style={s.descriptionActions}>
@@ -1207,9 +1308,13 @@ export default function Settings() {
                         style={[s.descriptionSave, { backgroundColor: C.accent }]}
                         onPress={handleChangeNewPin}
                         accessibilityRole="button"
-                        disabled={quickLoginNewPin.length < 4}
+                        disabled={quickLoginNewPin.length < 4 || quickLoginLoading}
                       >
-                        <Text style={s.descriptionSaveText}>Next</Text>
+                        {quickLoginLoading ? (
+                          <Ionicons name="reload-circle" size={18} color={C.onAccent} style={s.saveLoader} />
+                        ) : (
+                          <Text style={s.descriptionSaveText}>Next</Text>
+                        )}
                       </Pressable>
                     </View>
                   </View>
@@ -1217,24 +1322,40 @@ export default function Settings() {
 
                 {quickLoginStep === "change-confirm" && (
                   <View style={s.quickLoginForm}>
-                    <Text style={s.quickLoginLabel}>Confirm passcode</Text>
-                    <Text style={s.note}>Enter it once more.</Text>
-                    <TextInput
-                      style={s.quickLoginInput}
-                      value={quickLoginConfirmPin}
-                      onChangeText={setQuickLoginConfirmPin}
-                      placeholder="4 digits"
-                      placeholderTextColor={C.muted}
-                      keyboardType="numeric"
-                      maxLength={4}
-                      autoCorrect={false}
-                      autoCapitalize="none"
-                      returnKeyType="done"
-                      accessibilityLabel="Confirm passcode"
-                    />
+                    <View style={s.quickLoginCard}>
+                      <Text style={s.quickLoginLabel}>Confirm passcode</Text>
+                      <Text style={s.quickLoginInputHelper}>
+                        Enter it once more.
+                      </Text>
+                      <TextInput
+                        style={s.quickLoginInput}
+                        value={quickLoginConfirmPin}
+                        onChangeText={setQuickLoginConfirmPin}
+                        placeholder="••••"
+                        placeholderTextColor={C.muted}
+                        keyboardType="numeric"
+                        maxLength={4}
+                        autoCorrect={false}
+                        autoCapitalize="none"
+                        returnKeyType="done"
+                        accessibilityLabel="Confirm passcode"
+                      />
+                      <View style={s.quickLoginDigitRow}>
+                        {[0, 1, 2, 3].map((i) => (
+                          <View
+                            key={i}
+                            style={[
+                              s.quickLoginDigit,
+                              i < quickLoginConfirmPin.length && s.quickLoginDigitFilled,
+                            ]}
+                          />
+                        ))}
+                      </View>
+                    </View>
                     {!!quickLoginError && (
-                      <View style={s.importErrorWrap}>
-                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      <View style={s.errorBanner}>
+                        <Ionicons name="alert-circle-outline" size={18} color={C.expense} />
+                        <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
                     <View style={s.descriptionActions}>
@@ -1249,9 +1370,13 @@ export default function Settings() {
                         style={[s.descriptionSave, { backgroundColor: C.accent }]}
                         onPress={handleChangeConfirmPin}
                         accessibilityRole="button"
-                        disabled={quickLoginConfirmPin.length < 4}
+                        disabled={quickLoginConfirmPin.length < 4 || quickLoginLoading}
                       >
-                        <Text style={s.descriptionSaveText}>Done</Text>
+                        {quickLoginLoading ? (
+                          <Ionicons name="reload-circle" size={18} color={C.onAccent} style={s.saveLoader} />
+                        ) : (
+                          <Text style={s.descriptionSaveText}>Done</Text>
+                        )}
                       </Pressable>
                     </View>
                   </View>
@@ -2041,7 +2166,15 @@ const makeStyles = (C: Palette) => {
     quickLoginForm: {
       gap: space.md,
     },
-    quickLoginLabel: { fontSize: 17, fontWeight: "700", color: C.ink, marginBottom: space.sm },
+    quickLoginCard: {
+      backgroundColor: C.card,
+      borderRadius: 14,
+      borderWidth: 1,
+      borderColor: C.hairline,
+      padding: space.lg,
+    },
+    quickLoginLabel: { fontSize: 17, fontWeight: "800", color: C.ink, marginBottom: space.xs },
+    quickLoginInputHelper: { fontSize: 13, color: C.muted, marginBottom: space.md },
     quickLoginInput: {
       flex: 1,
       minHeight: 48,
@@ -2050,10 +2183,28 @@ const makeStyles = (C: Palette) => {
       borderWidth: 1,
       borderColor: C.line,
       color: C.ink,
-      backgroundColor: C.card,
+      backgroundColor: C.canvas,
       fontSize: 17,
       textAlign: "center",
       fontVariant: ["tabular-nums"],
+    },
+    quickLoginDigitRow: {
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 8,
+      marginTop: space.md,
+    },
+    quickLoginDigit: {
+      width: 14,
+      height: 14,
+      borderRadius: 7,
+      borderWidth: 1,
+      borderColor: C.line,
+      backgroundColor: C.canvas,
+    },
+    quickLoginDigitFilled: {
+      borderColor: C.accent,
+      backgroundColor: C.accent,
     },
     quickLoginToggle: {
       flexDirection: "row",
@@ -2065,7 +2216,12 @@ const makeStyles = (C: Palette) => {
       borderColor: C.line,
       backgroundColor: C.bg,
     },
-    quickLoginToggleText: { fontSize: 15, fontWeight: "600", color: C.ink },
+    quickLoginToggleActive: {
+      borderColor: C.accent,
+      backgroundColor: C.accent,
+    },
+    quickLoginToggleText: { fontSize: 15, fontWeight: "700", color: C.ink },
+    quickLoginToggleSub: { fontSize: 12, color: C.muted },
     descriptionName: { flex: 1, fontSize: 15, fontWeight: "500", color: C.ink },
     descriptionIcon: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
     grabber: {
@@ -2105,6 +2261,7 @@ const makeStyles = (C: Palette) => {
     quickLoginStepper: {
       flexDirection: "row",
       justifyContent: "center",
+      alignItems: "center",
       gap: 8,
       marginTop: space.md,
     },
@@ -2123,9 +2280,18 @@ const makeStyles = (C: Palette) => {
       backgroundColor: C.card,
       alignItems: "center",
       justifyContent: "center",
+      zIndex: 1,
     },
     quickLoginStepCircleActive: {
       borderColor: C.accent,
+      backgroundColor: C.accent,
+    },
+    quickLoginStepLine: {
+      width: 12,
+      height: 1,
+      backgroundColor: C.line,
+    },
+    quickLoginStepLineActive: {
       backgroundColor: C.accent,
     },
     quickLoginStepText: {
@@ -2140,6 +2306,24 @@ const makeStyles = (C: Palette) => {
     },
     quickLoginStepLabelActive: {
       color: C.accent,
+    },
+    errorBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 12,
+      paddingVertical: 8,
+      borderRadius: 8,
+      backgroundColor: C.expenseSoft ?? C.expense,
+      marginTop: space.sm,
+    },
+    errorText: {
+      fontSize: 12,
+      fontWeight: "600",
+      color: C.expense,
+    },
+    saveLoader: {
+      animationIterationCount: "infinite",
     },
     quickLoginDone: {
       alignItems: "center",

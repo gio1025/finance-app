@@ -90,6 +90,11 @@ export default function Transactions() {
   const [createdToDate, setCreatedToDate] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "income" | "expense">("all");
   const [description, setDescription] = useState("");
+  const allDescriptions = useMemo(() => {
+    const unique = new Set<string>();
+    sorted.forEach((entry) => unique.add(entry.title));
+    return Array.from(unique).sort((a, b) => a.localeCompare(b));
+  }, [sorted]);
 
   const dateRange = useMemo(() => {
     if (datePreset === "custom") return { from: fromDate, to: toDate };
@@ -254,6 +259,7 @@ export default function Transactions() {
           type={typeFilter}
           description={description}
           savedDescriptions={savedDescriptions}
+          allDescriptions={allDescriptions}
           onDatePresetChange={setDatePreset}
           onFromDateChange={setFromDate}
           onToDateChange={setToDate}
@@ -283,6 +289,7 @@ export default function Transactions() {
       typeFilter,
       description,
       savedDescriptions,
+      allDescriptions,
       clearFilters,
     ]
   );

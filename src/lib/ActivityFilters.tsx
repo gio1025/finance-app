@@ -24,6 +24,7 @@ type Props = {
   type: "all" | "income" | "expense";
   description: string;
   savedDescriptions: SavedDescription[];
+  allDescriptions: string[];
   onDatePresetChange: (value: DatePreset) => void;
   onFromDateChange: (value: string) => void;
   onToDateChange: (value: string) => void;
@@ -51,6 +52,7 @@ function ActivityFilters({
   type,
   description,
   savedDescriptions,
+  allDescriptions,
   onDatePresetChange,
   onFromDateChange,
   onToDateChange,
@@ -68,6 +70,7 @@ function ActivityFilters({
   const stackFields = width < 440;
   const [dropdown, setDropdown] = useState<Dropdown>(null);
   const [expanded, setExpanded] = useState(false);
+  const [allDescriptionsOpen, setAllDescriptionsOpen] = useState(false);
   const invalidRange = !!fromDate && !!toDate && fromDate > toDate;
   const typeName = type === "all" ? "All types" : type === "income" ? "Income" : "Expense";
   const hasFilters =
@@ -139,6 +142,19 @@ function ActivityFilters({
             accessibilityLabel="Choose a saved description to search"
           >
             <Ionicons name="bookmark-outline" size={18} color={C.accent} />
+          </Pressable>
+        )}
+        {allDescriptions.length > 0 && (
+          <Pressable
+            style={s.savedButton}
+            onPress={() => {
+              setDropdown(null);
+              setAllDescriptionsOpen(true);
+            }}
+            accessibilityRole="button"
+            accessibilityLabel="Choose from all activity descriptions"
+          >
+            <Ionicons name="list-outline" size={18} color={C.accent} />
           </Pressable>
         )}
         <Pressable
@@ -301,6 +317,39 @@ function ActivityFilters({
                     accessibilityState={{ selected }}
                   >
                     <Text style={[s.optionText, selected && s.optionSelected]}>{option.label}</Text>
+                    {selected && <Ionicons name="checkmark" size={20} color={C.accent} />}
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </Pressable>
+        </Pressable>
+      </Modal>
+
+      <Modal
+        visible={allDescriptionsOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setAllDescriptionsOpen(false)}
+      >
+        <Pressable style={s.backdrop} onPress={() => setAllDescriptionsOpen(false)}>
+          <Pressable style={s.menu} onPress={() => {}}>
+            <Text style={s.menuTitle}>All descriptions</Text>
+            <ScrollView keyboardShouldPersistTaps="handled">
+              {allDescriptions.map((desc) => {
+                const selected = desc === description;
+                return (
+                  <Pressable
+                    key={desc}
+                    style={s.option}
+                    onPress={() => {
+                      onDescriptionChange(desc);
+                      setAllDescriptionsOpen(false);
+                    }}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                  >
+                    <Text style={[s.optionText, selected && s.optionSelected]}>{desc}</Text>
                     {selected && <Ionicons name="checkmark" size={20} color={C.accent} />}
                   </Pressable>
                 );

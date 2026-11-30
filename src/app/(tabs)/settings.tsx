@@ -1927,7 +1927,6 @@ const makeStyles = (C: Palette) => {
       borderWidth: 1,
       borderColor: C.line,
       ...shadow,
-      flexWrap: "wrap",
     },
     aboutRowIcon: {
       width: 40,

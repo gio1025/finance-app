@@ -3,17 +3,19 @@ const fs = require("fs");
 const path = require("path");
 
 // 1. Ensure Supabase environment variables are present for Expo export
-const defaultUrl = "https://qvqfpwxtujzjffwckhlx.supabase.co";
-const defaultKey = "sb_publishable_U_R0JqN_-ixjeY7s2fvoKg_2nS73Hwy";
-
-process.env.EXPO_PUBLIC_SUPABASE_URL =
-  process.env.EXPO_PUBLIC_SUPABASE_URL || defaultUrl;
-process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY =
-  process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY || defaultKey;
+const required = [
+  "EXPO_PUBLIC_SUPABASE_URL",
+  "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY",
+];
+const missing = required.filter((name) => !process.env[name]);
+if (missing.length) {
+  console.error("Missing environment variables:", missing.join(", "));
+  process.exit(1);
+}
 process.env.EXPO_NO_TELEMETRY = "1";
 
 console.log("Building Expo web export...");
-console.log("Supabase URL configured:", Boolean(process.env.EXPO_PUBLIC_SUPABASE_URL));
+console.log("Supabase host:", new URL(process.env.EXPO_PUBLIC_SUPABASE_URL).host);
 
 // 2. Run expo export
 execSync("npx expo export", {

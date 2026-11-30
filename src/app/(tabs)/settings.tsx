@@ -1421,9 +1421,11 @@ export default function Settings() {
                         onPress={handleChangePin}
                         accessibilityRole="button"
                       >
-                        <View style={{ flex: 1 }}>
-                          <Text style={s.manageRowTitle}>Change passcode</Text>
-                          <Text style={s.manageRowSub}>
+                        <View style={{ flex: 1, minWidth: 0 }}>
+                          <Text style={s.manageRowTitle} numberOfLines={1} ellipsizeMode="tail">
+                            Change passcode
+                          </Text>
+                          <Text style={s.manageRowSub} numberOfLines={2} ellipsizeMode="tail">
                             Your current passcode is required to set a new one.
                           </Text>
                         </View>
@@ -1436,9 +1438,11 @@ export default function Settings() {
                           accessibilityRole="button"
                           accessibilityState={{ checked: quickLoginBiometricsEnabled }}
                         >
-                          <View style={{ flex: 1 }}>
-                            <Text style={s.manageRowTitle}>Biometrics</Text>
-                            <Text style={s.manageRowSub}>
+                          <View style={{ flex: 1, minWidth: 0 }}>
+                            <Text style={s.manageRowTitle} numberOfLines={1} ellipsizeMode="tail">
+                              Biometrics
+                            </Text>
+                            <Text style={s.manageRowSub} numberOfLines={2} ellipsizeMode="tail">
                               {quickLoginBiometricsEnabled ? "Enabled" : "Available"}
                             </Text>
                           </View>
@@ -1450,7 +1454,7 @@ export default function Settings() {
                         </Pressable>
                       )}
                       <Pressable
-                        style={s.dangerBtn}
+                        style={[s.dangerBtn, { width: "100%" }]}
                         onPress={() => {
                           setQuickLoginOpen(false);
                           confirmAction(
@@ -1923,6 +1927,7 @@ const makeStyles = (C: Palette) => {
       borderWidth: 1,
       borderColor: C.line,
       ...shadow,
+      flexWrap: "wrap",
     },
     aboutRowIcon: {
       width: 40,
@@ -2385,8 +2390,9 @@ const makeStyles = (C: Palette) => {
     quickLoginDone: {
       alignItems: "center",
       gap: space.xl,
-      marginTop: space.xl,
-      paddingBottom: space.xl,
+      marginTop: space.xxl,
+      paddingBottom: space.xxl,
+      paddingHorizontal: space.md,
     },
     doneIconWrap: {
       width: 104,
@@ -2410,7 +2416,7 @@ const makeStyles = (C: Palette) => {
       textAlign: "center",
       lineHeight: 24,
       maxWidth: 320,
-      marginBottom: space.lg,
+      marginBottom: space.xl,
     },
     doneCard: {
       backgroundColor: C.card,
@@ -2421,11 +2427,13 @@ const makeStyles = (C: Palette) => {
       width: "100%",
       maxWidth: 340,
       marginTop: space.lg,
+      alignItems: "center",
     },
     doneCardRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: space.lg,
+      width: "100%",
     },
     doneCardIcon: {
       width: 48,
@@ -2446,12 +2454,13 @@ const makeStyles = (C: Palette) => {
       color: C.ink,
     },
     doneActions: {
-      marginTop: space.lg,
+      marginTop: space.xl,
       width: "100%",
       maxWidth: 340,
     },
     doneClose: {
-      marginTop: space.xl,
+      marginTop: space.xxl,
+      alignItems: "center",
     },
     doneCloseText: {
       fontSize: 16,

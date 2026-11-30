@@ -1153,7 +1153,7 @@ export default function Settings() {
                 {quickLoginStep === "biometric" && (
                   <View style={s.quickLoginForm}>
                     <View style={s.quickLoginCard}>
-                      <View style={s.biometricIconWrap}>
+                      <View style={s.pinIconWrap}>
                         <Ionicons name="finger-print" size={44} color={C.onAccent} />
                       </View>
                       <Text style={s.pinTitle}>Add biometrics?</Text>
@@ -1336,7 +1336,10 @@ export default function Settings() {
                 {quickLoginStep === "change-confirm" && (
                   <View style={s.quickLoginForm}>
                     <View style={s.quickLoginCard}>
-                      <Text style={s.quickLoginLabel}>Confirm passcode</Text>
+                      <View style={s.pinIconWrap}>
+                        <Ionicons name="lock-closed" size={44} color={C.onAccent} />
+                      </View>
+                      <Text style={s.pinTitle}>Confirm passcode</Text>
                       <Text style={s.quickLoginInputHelper}>
                         Enter it once more.
                       </Text>
@@ -2266,16 +2269,6 @@ const makeStyles = (C: Palette) => {
     pinTitle: { fontSize: 20, fontWeight: "800", color: C.ink, textAlign: "center" },
     quickLoginToggleText: { fontSize: 16, fontWeight: "700", color: C.ink },
     quickLoginToggleSub: { fontSize: 13, color: C.muted },
-    biometricIconWrap: {
-      width: 72,
-      height: 72,
-      borderRadius: 36,
-      backgroundColor: C.accentSoft,
-      alignItems: "center",
-      justifyContent: "center",
-      marginBottom: space.md,
-    },
-    biometricTitle: { fontSize: 20, fontWeight: "800", color: C.ink, textAlign: "center" },
     biometricToggleThumb: {
       width: 26,
       height: 26,

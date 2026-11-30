@@ -955,8 +955,8 @@ export default function Settings() {
             <Pressable
               style={[s.backdrop, desktop && s.desktopModalBackdrop]}
               onPress={() => setQuickLoginOpen(false)}
-            >
-              <View style={[s.descriptionSheet, desktop && s.desktopModalSheet]}>
+            />
+            <View style={[s.descriptionSheet, desktop && s.desktopModalSheet]}>
                 <View style={s.grabber} />
                 <View style={s.sheetHead}>
                   <View style={{ flex: 1 }}>
@@ -1476,10 +1476,9 @@ export default function Settings() {
                     >
                       <Text style={s.doneCloseText}>Done</Text>
                     </Pressable>
-                  </View>
-                )}
               </View>
-            </Pressable>
+            )}
+              </View>
           </KeyboardAvoidingView>
         </Modal>
       )}

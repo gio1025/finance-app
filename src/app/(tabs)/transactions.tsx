@@ -89,7 +89,7 @@ export default function Transactions() {
   const [createdFromDate, setCreatedFromDate] = useState("");
   const [createdToDate, setCreatedToDate] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "income" | "expense">("all");
-  const [description, setDescription] = useState("");
+  const [description, setDescription] = useState<string[]>([]);
   const allDescriptions = useMemo(() => {
     const unique = new Set<string>();
     sorted.forEach((entry) => unique.add(entry.title));
@@ -120,7 +120,7 @@ export default function Transactions() {
 
   const filteredEntries = useMemo(() => {
     if (invalidDateRange) return [];
-    const query = description.trim().toLocaleLowerCase();
+    const queries = description.map((d) => d.trim().toLocaleLowerCase()).filter(Boolean);
     const createdFromMs = createdFromDate ? new Date(createdFromDate + "T00:00:00").getTime() : null;
     const createdToMs = createdToDate ? new Date(createdToDate + "T23:59:59").getTime() : null;
     return sorted.filter((entry) => {
@@ -130,11 +130,11 @@ export default function Transactions() {
       if (typeFilter !== "all" && entry.type !== typeFilter) return false;
       if (createdFromMs !== null && entry.createdAt < createdFromMs) return false;
       if (createdToMs !== null && entry.createdAt > createdToMs) return false;
-      if (!query) return true;
-      if (entry.title.toLocaleLowerCase().includes(query)) return true;
+      if (queries.length === 0) return true;
+      if (queries.some((q) => entry.title.toLocaleLowerCase().includes(q))) return true;
       if (entry.tagId) {
         const tagName = tagMap.get(entry.tagId)?.name;
-        if (tagName && tagName.toLocaleLowerCase().includes(query)) return true;
+        if (tagName && queries.some((q) => tagName.toLocaleLowerCase().includes(q))) return true;
       }
       return false;
     });
@@ -219,7 +219,11 @@ export default function Transactions() {
     setCreatedToDate("");
     setDatePreset("all");
     setTypeFilter("all");
-    setDescription("");
+    setDescription([]);
+  }, []);
+
+  const toggleDescription = useCallback((value: string) => {
+    setDescription((prev) => (prev.includes(value) ? prev.filter((d) => d !== value) : [...prev, value]));
   }, []);
 
   const header = useMemo(
@@ -268,7 +272,8 @@ export default function Transactions() {
           createdFromDate={createdFromDate}
           createdToDate={createdToDate}
           onTypeChange={setTypeFilter}
-          onDescriptionChange={setDescription}
+          onDescriptionChange={toggleDescription}
+          onDescriptionsClear={() => setDescription([])}
           onClear={clearFilters}
         />
       </View>
@@ -290,6 +295,7 @@ export default function Transactions() {
       description,
       savedDescriptions,
       allDescriptions,
+      toggleDescription,
       clearFilters,
     ]
   );

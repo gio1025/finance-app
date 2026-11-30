@@ -22,7 +22,7 @@ type Props = {
   toDate: string;
   datePreset: DatePreset;
   type: "all" | "income" | "expense";
-  description: string;
+  description: string[];
   savedDescriptions: SavedDescription[];
   allDescriptions: string[];
   onDatePresetChange: (value: DatePreset) => void;
@@ -35,6 +35,7 @@ type Props = {
   createdFromDate: string;
   createdToDate: string;
   onClear: () => void;
+  onDescriptionsClear: () => void;
 };
 
 type Dropdown = "descriptions" | "type" | null;
@@ -63,6 +64,7 @@ function ActivityFilters({
   createdFromDate,
   createdToDate,
   onClear,
+  onDescriptionsClear,
 }: Props) {
   const { colors: C } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
@@ -71,14 +73,15 @@ function ActivityFilters({
   const [dropdown, setDropdown] = useState<Dropdown>(null);
   const [expanded, setExpanded] = useState(false);
   const [allDescriptionsOpen, setAllDescriptionsOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const invalidRange = !!fromDate && !!toDate && fromDate > toDate;
   const typeName = type === "all" ? "All types" : type === "income" ? "Income" : "Expense";
   const hasFilters =
-    datePreset !== "all" || type !== "all" || !!description || !!createdFromDate || !!createdToDate;
+    datePreset !== "all" || type !== "all" || description.length > 0 || !!createdFromDate || !!createdToDate;
   const activeFilterCount =
     Number(datePreset !== "all") +
     Number(type !== "all") +
-    Number(!!description.trim()) +
+    Number(description.length > 0) +
     Number(!!createdFromDate) +
     Number(!!createdToDate);
   const filterSummary = [
@@ -88,7 +91,7 @@ function ActivityFilters({
         ? DATE_PRESET_LABELS[datePreset]
         : "",
     type !== "all" ? typeName : "",
-    description ? `Description: “${description.trim()}”` : "",
+    description.length > 0 ? `Description: ${description.join(", ")}` : "",
     (createdFromDate || createdToDate) &&
       `Added ${createdFromDate ? showDate(createdFromDate) : "Any date"} – ${createdToDate ? showDate(createdToDate) : "Any date"}`,
   ].filter(Boolean);
@@ -107,9 +110,14 @@ function ActivityFilters({
         ];
 
   const select = (value: string) => {
-    if (dropdown === "descriptions") onDescriptionChange(value);
-    if (dropdown === "type") onTypeChange(value as Props["type"]);
-    setDropdown(null);
+    if (dropdown === "descriptions") {
+      onDescriptionChange(value);
+      // Keep dropdown open for multi-select
+    }
+    if (dropdown === "type") {
+      onTypeChange(value as Props["type"]);
+      setDropdown(null);
+    }
   };
 
   return (
@@ -119,8 +127,14 @@ function ActivityFilters({
           <Ionicons name="search-outline" size={18} color={C.textSecondary} />
           <TextInput
             style={s.searchInput}
-            value={description}
-            onChangeText={onDescriptionChange}
+            value={searchQuery}
+            onChangeText={setSearchQuery}
+            onSubmitEditing={() => {
+              if (searchQuery.trim()) {
+                onDescriptionChange(searchQuery.trim());
+                setSearchQuery("");
+              }
+            }}
             placeholder="Search activity"
             placeholderTextColor={C.textTertiary}
             autoCapitalize="none"
@@ -128,8 +142,8 @@ function ActivityFilters({
             returnKeyType="search"
             accessibilityLabel="Search descriptions"
           />
-          {!!description && (
-            <Pressable onPress={() => onDescriptionChange("")} hitSlop={8} accessibilityLabel="Clear description search">
+          {description.length > 0 && (
+            <Pressable onPress={onDescriptionsClear} hitSlop={8} accessibilityLabel="Clear description search">
               <Ionicons name="close-circle" size={18} color={C.textSecondary} />
             </Pressable>
           )}
@@ -307,7 +321,10 @@ function ActivityFilters({
             <Text style={s.menuTitle}>{dropdown === "descriptions" ? "Saved descriptions" : "Transaction type"}</Text>
             <ScrollView keyboardShouldPersistTaps="handled">
               {options.map((option) => {
-                const selected = option.value === (dropdown === "descriptions" ? description : type);
+                const selected =
+                  dropdown === "descriptions"
+                    ? description.includes(option.value)
+                    : option.value === type;
                 return (
                   <Pressable
                     key={option.key ?? option.value}
@@ -337,7 +354,7 @@ function ActivityFilters({
             <Text style={s.menuTitle}>All descriptions</Text>
             <ScrollView keyboardShouldPersistTaps="handled">
               {allDescriptions.map((desc) => {
-                const selected = desc === description;
+                const selected = description.includes(desc);
                 return (
                   <Pressable
                     key={desc}

@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
-import { Entry, Palette, RecurringFrequency, Tag, showCreatedAt } from "./budget";
+import { Entry, Palette, RecurringFrequency, Tag, showCreatedAt, showDate } from "./budget";
 import { type } from "./theme";
 
 // Styles are built once per palette, not once per row
@@ -75,6 +75,9 @@ function EntryRow({ item, tag, C, money, spoken, recurrence, onMenu }: Props) {
               {label}
             </Text>
             {!!sub && <Text style={s.meta}>{sub}</Text>}
+            {item.date && (
+              <Text style={s.meta}>On {showDate(item.date)}</Text>
+            )}
             {item.createdAt && (
               <Text style={s.meta}>Added {showCreatedAt(item.createdAt)}</Text>
             )}

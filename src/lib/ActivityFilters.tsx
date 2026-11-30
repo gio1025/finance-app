@@ -177,7 +177,7 @@ function ActivityFilters({
             </Pressable>
           )}
           <View style={s.field}>
-            <Text style={s.label}>Date range</Text>
+            <Text style={s.label}>Activity date</Text>
             <View style={s.presets}>
               {([
                 ["all", "Any time"],

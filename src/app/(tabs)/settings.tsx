@@ -41,6 +41,15 @@ import type {
 import { NavItem, useNavigationPreferences } from "../../lib/navigationPreferences";
 import { layout, SCREEN_INSET, space } from "../../lib/theme";
 import { PageHeader } from "../../lib/ui";
+import { isSupabaseConfigured, supabase } from "../../lib/supabase";
+import { getQuickLoginState, hasBiometrics, verifyPasscode } from "../../lib/quickLogin";
+import {
+  changePasscode,
+  enableQuickLogin,
+  forgetDevice,
+  isQuickLoginEnabled,
+  setQuickLoginBiometrics,
+} from "../../lib/quickLoginAuth";
 
 const THEMES = [
   { key: "system", label: "System", icon: "phone-portrait-outline" },
@@ -81,7 +90,7 @@ export default function Settings() {
   } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
   const router = useRouter();
-  const { user, signOut, hasLocalAuth, hasBiometricsLocal, isBiometricEnabledLocal, setUpLocalAuth, removeLocalAuth } = useAuth();
+  const { user, signOut } = useAuth();
   const { order: navOrder, move: moveNavItem } = useNavigationPreferences();
   const { width } = useWindowDimensions();
   const desktop = Platform.OS === "web" && width >= layout.desktopBreakpoint;
@@ -96,12 +105,20 @@ export default function Settings() {
   const [importJson, setImportJson] = useState("");
   const [importError, setImportError] = useState("");
   const [quickLoginOpen, setQuickLoginOpen] = useState(false);
-  const [quickLoginStep, setQuickLoginStep] = useState<"pin" | "confirm" | "biometric" | "done">("pin");
+  const [quickLoginStep, setQuickLoginStep] = useState<
+    "pin" | "confirm" | "biometric" | "done" | "change-current" | "change-new" | "change-confirm"
+  >("pin");
   const [quickLoginPin, setQuickLoginPin] = useState("");
   const [quickLoginConfirmPin, setQuickLoginConfirmPin] = useState("");
+  const [quickLoginCurrentPin, setQuickLoginCurrentPin] = useState("");
+  const [quickLoginNewPin, setQuickLoginNewPin] = useState("");
   const [quickLoginEnableBiometric, setQuickLoginEnableBiometric] = useState(false);
   const [quickLoginError, setQuickLoginError] = useState("");
-  const [quickLoginPinSaved, setQuickLoginPinSaved] = useState(false);
+  const [, setQuickLoginLoading] = useState(false);
+  const [quickLoginEmail, setQuickLoginEmail] = useState("");
+  const [quickLoginEnabled, setQuickLoginEnabled] = useState(false);
+  const [quickLoginBiometricsEnabled, setQuickLoginBiometricsEnabled] = useState(false);
+  const [quickLoginBiometricAvailable, setQuickLoginBiometricAvailable] = useState(false);
   const [descriptionName, setDescriptionName] = useState("");
   const [descriptionError, setDescriptionError] = useState("");
   const [descriptionType, setDescriptionType] = useState<SavedDescriptionType>("expense");
@@ -266,30 +283,35 @@ export default function Settings() {
     }
   };
 
-  const checkQuickLogin = async () => {
+  const loadQuickLoginState = async () => {
     try {
-      const [hasPin, bioAvailable, bioEnabled] = await Promise.all([
-        hasLocalAuth(),
-        hasBiometricsLocal(),
-        isBiometricEnabledLocal(),
+      const [state, bioAvailable] = await Promise.all([
+        getQuickLoginState(),
+        hasBiometrics(),
       ]);
-      return { hasPin, bioAvailable, bioEnabled };
+      setQuickLoginEmail(state?.email ?? "");
+      setQuickLoginEnabled(Boolean(state?.email && state.refreshToken));
+      setQuickLoginBiometricsEnabled(Boolean(state?.biometricsEnabled));
+      setQuickLoginBiometricAvailable(bioAvailable);
     } catch {
-      return { hasPin: false, bioAvailable: false, bioEnabled: false };
+      setQuickLoginEmail("");
+      setQuickLoginBiometricsEnabled(false);
+      setQuickLoginBiometricAvailable(false);
     }
   };
 
   const openQuickLogin = async () => {
-    const state = await checkQuickLogin();
     setQuickLoginError("");
-    if (state.hasPin) {
+    await loadQuickLoginState();
+    if (await isQuickLoginEnabled()) {
       setQuickLoginStep("done");
-      setQuickLoginPinSaved(state.bioEnabled);
     } else {
       setQuickLoginStep("pin");
       setQuickLoginPin("");
       setQuickLoginConfirmPin("");
-      setQuickLoginEnableBiometric(state.bioAvailable);
+      setQuickLoginCurrentPin("");
+      setQuickLoginNewPin("");
+      setQuickLoginEnableBiometric(quickLoginBiometricAvailable);
     }
     setQuickLoginOpen(true);
   };
@@ -316,31 +338,119 @@ export default function Settings() {
   };
 
   const handleSetupQuickLogin = async () => {
+    setQuickLoginLoading(true);
+    setQuickLoginError("");
     try {
-      await setUpLocalAuth(quickLoginPin, quickLoginEnableBiometric);
+      await enableQuickLogin(quickLoginPin, {
+        biometricsEnabled: quickLoginEnableBiometric,
+      });
       setQuickLoginStep("done");
-      Alert.alert("Quick login set up", "You can now log in with your passcode or biometrics.");
+      await loadQuickLoginState();
+      Alert.alert(
+        "Quick login set up",
+        "You can now log in with your passcode or biometrics instead of your password."
+      );
     } catch (err) {
       setQuickLoginError(err instanceof Error ? err.message : "Couldn't set up quick login.");
+    } finally {
+      setQuickLoginLoading(false);
     }
   };
 
   const handleChangePin = async () => {
-    setQuickLoginOpen(false);
-    setQuickLoginStep("pin");
-    setQuickLoginPin("");
+    setQuickLoginStep("change-current");
+    setQuickLoginCurrentPin("");
+    setQuickLoginNewPin("");
     setQuickLoginConfirmPin("");
     setQuickLoginError("");
-    setQuickLoginOpen(true);
+  };
+
+  const handleChangeCurrentPin = async () => {
+    const state = await getQuickLoginState();
+    if (!state) {
+      setQuickLoginError("No quick login on this device.");
+      return;
+    }
+    // Reuse the stored hash check so a wrong current passcode counts toward
+    // the lockout counter instead of being accepted blindly.
+    const { outcome } = await verifyPasscode(state, quickLoginCurrentPin);
+    if (!outcome.ok) {
+      setQuickLoginError(outcome.message);
+      return;
+    }
+    setQuickLoginStep("change-new");
+  };
+
+  const handleChangeNewPin = async () => {
+    if (!/^\d{4}$/.test(quickLoginNewPin)) {
+      setQuickLoginError("Enter a 4-digit passcode.");
+      return;
+    }
+    if (quickLoginNewPin === quickLoginCurrentPin) {
+      setQuickLoginError("New passcode must be different.");
+      return;
+    }
+    setQuickLoginConfirmPin("");
+    setQuickLoginStep("change-confirm");
+  };
+
+  const handleChangeConfirmPin = async () => {
+    setQuickLoginLoading(true);
+    setQuickLoginError("");
+    try {
+      await changePasscode(quickLoginCurrentPin, quickLoginNewPin);
+      await loadQuickLoginState();
+      setQuickLoginStep("done");
+      Alert.alert("Passcode changed", "Your new passcode is saved.");
+    } catch (err) {
+      setQuickLoginError(err instanceof Error ? err.message : "Couldn't change passcode.");
+    } finally {
+      setQuickLoginLoading(false);
+    }
+  };
+
+  const handleToggleBiometrics = async () => {
+    if (!quickLoginBiometricAvailable) return;
+    setQuickLoginLoading(true);
+    setQuickLoginError("");
+    try {
+      await setQuickLoginBiometrics(!quickLoginBiometricsEnabled);
+      setQuickLoginEnableBiometric(!quickLoginBiometricsEnabled);
+      await loadQuickLoginState();
+    } catch (err) {
+      setQuickLoginError(err instanceof Error ? err.message : "Couldn't update biometrics.");
+    } finally {
+      setQuickLoginLoading(false);
+    }
   };
 
   const handleRemoveQuickLogin = async () => {
     try {
-      await removeLocalAuth();
+      await forgetDevice();
       setQuickLoginOpen(false);
-      Alert.alert("Quick login removed", "You will need to sign in with email and password again.");
+      Alert.alert(
+        "Quick login removed",
+        "You will need to sign in with email and password again."
+      );
     } catch (err) {
       setQuickLoginError(err instanceof Error ? err.message : "Couldn't remove quick login.");
+    }
+  };
+
+  const handleLogout = async () => {
+    // Keeps quick login enabled: the session is cleared locally only, so the
+    // passcode still works on the next app start.
+    await signOut();
+  };
+
+  const handleLogoutForgetDevice = async () => {
+    // Forget this device first so the logout interception is off, then revoke
+    // the session on the server.
+    await forgetDevice();
+    if (isSupabaseConfigured && supabase) {
+      await supabase.auth.signOut({ scope: "local" });
+    } else {
+      await signOut();
     }
   };
 
@@ -450,17 +560,83 @@ export default function Settings() {
               Sign in faster with a 4-digit passcode or facial recognition instead of entering your email
               and password every time.
             </Text>
-            <Pressable
-              style={s.manageRow}
-              onPress={openQuickLogin}
-              accessibilityRole="button"
-            >
-              <View style={{ flex: 1 }}>
-                <Text style={s.cardTitle}>Set up quick login</Text>
-                <Text style={s.note}>Create a passcode and optional biometric login.</Text>
-              </View>
-              <Ionicons name="finger-print-outline" size={20} color={C.muted} />
-            </Pressable>
+            {quickLoginEnabled ? (
+              <>
+                <View style={s.manageRow}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.cardTitle}>Signed in as</Text>
+                    <Text style={s.note}>{quickLoginEmail}</Text>
+                  </View>
+                  <Ionicons name="at" size={20} color={C.muted} />
+                </View>
+                <Pressable
+                  style={s.manageRow}
+                  onPress={handleChangePin}
+                  accessibilityRole="button"
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.cardTitle}>Change passcode</Text>
+                    <Text style={s.note}>
+                      Your current passcode is required to set a new one.
+                    </Text>
+                  </View>
+                  <Ionicons name="create-outline" size={20} color={C.muted} />
+                </Pressable>
+                {quickLoginBiometricAvailable && (
+                  <Pressable
+                    style={s.manageRow}
+                    onPress={handleToggleBiometrics}
+                    accessibilityRole="button"
+                    accessibilityState={{ checked: quickLoginBiometricsEnabled }}
+                  >
+                    <View style={{ flex: 1 }}>
+                      <Text style={s.cardTitle}>Biometrics</Text>
+                      <Text style={s.note}>
+                        {quickLoginBiometricsEnabled ? "Enabled" : "Available"}
+                      </Text>
+                    </View>
+                    <Ionicons
+                      name={quickLoginBiometricsEnabled ? "checkbox" : "checkbox-outline"}
+                      size={24}
+                      color={quickLoginBiometricsEnabled ? C.accent : C.muted}
+                    />
+                  </Pressable>
+                )}
+                <Pressable
+                  style={s.manageRow}
+                  onPress={handleLogout}
+                  accessibilityRole="button"
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.cardTitle}>Log out</Text>
+                    <Text style={s.note}>
+                      Sign out of your account. Quick login keeps working on this device.
+                    </Text>
+                  </View>
+                  <Ionicons name="log-out-outline" size={19} color={C.ink} />
+                </Pressable>
+                <Pressable
+                  style={[s.manageRow, s.dangerBtn]}
+                  onPress={handleLogoutForgetDevice}
+                  accessibilityRole="button"
+                >
+                  <Ionicons name="trash-outline" size={18} color={C.expense} />
+                  <Text style={s.dangerText}>Log out &amp; forget this device</Text>
+                </Pressable>
+              </>
+            ) : (
+              <Pressable
+                style={s.manageRow}
+                onPress={openQuickLogin}
+                accessibilityRole="button"
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={s.cardTitle}>Set up quick login</Text>
+                  <Text style={s.note}>Create a passcode and optional biometric login.</Text>
+                </View>
+                <Ionicons name="finger-print-outline" size={20} color={C.muted} />
+              </Pressable>
+            )}
           </View>
         )}
 
@@ -922,12 +1098,140 @@ export default function Settings() {
                     </View>
                   </View>
                 )}
+                {quickLoginStep === "change-current" && (
+                  <View style={s.quickLoginForm}>
+                    <Text style={s.quickLoginLabel}>Change passcode</Text>
+                    <Text style={s.note}>Enter your current passcode.</Text>
+                    <TextInput
+                      style={s.quickLoginInput}
+                      value={quickLoginCurrentPin}
+                      onChangeText={setQuickLoginCurrentPin}
+                      placeholder="4 digits"
+                      placeholderTextColor={C.muted}
+                      keyboardType="numeric"
+                      maxLength={4}
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                      returnKeyType="done"
+                      accessibilityLabel="Current passcode"
+                    />
+                    {!!quickLoginError && (
+                      <View style={s.importErrorWrap}>
+                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      </View>
+                    )}
+                    <View style={s.descriptionActions}>
+                      <Pressable
+                        style={s.descriptionCancel}
+                        onPress={() => setQuickLoginStep("done")}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.descriptionCancelText}>Back</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        onPress={handleChangeCurrentPin}
+                        accessibilityRole="button"
+                        disabled={quickLoginCurrentPin.length < 4}
+                      >
+                        <Text style={s.descriptionSaveText}>Next</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+                {quickLoginStep === "change-new" && (
+                  <View style={s.quickLoginForm}>
+                    <Text style={s.quickLoginLabel}>Create passcode</Text>
+                    <Text style={s.note}>Choose 4 new digits.</Text>
+                    <TextInput
+                      style={s.quickLoginInput}
+                      value={quickLoginNewPin}
+                      onChangeText={setQuickLoginNewPin}
+                      placeholder="4 digits"
+                      placeholderTextColor={C.muted}
+                      keyboardType="numeric"
+                      maxLength={4}
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                      returnKeyType="done"
+                      accessibilityLabel="New passcode"
+                    />
+                    {!!quickLoginError && (
+                      <View style={s.importErrorWrap}>
+                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      </View>
+                    )}
+                    <View style={s.descriptionActions}>
+                      <Pressable
+                        style={s.descriptionCancel}
+                        onPress={() => setQuickLoginStep("change-current")}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.descriptionCancelText}>Back</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        onPress={handleChangeNewPin}
+                        accessibilityRole="button"
+                        disabled={quickLoginNewPin.length < 4}
+                      >
+                        <Text style={s.descriptionSaveText}>Next</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+
+                {quickLoginStep === "change-confirm" && (
+                  <View style={s.quickLoginForm}>
+                    <Text style={s.quickLoginLabel}>Confirm passcode</Text>
+                    <Text style={s.note}>Enter it once more.</Text>
+                    <TextInput
+                      style={s.quickLoginInput}
+                      value={quickLoginConfirmPin}
+                      onChangeText={setQuickLoginConfirmPin}
+                      placeholder="4 digits"
+                      placeholderTextColor={C.muted}
+                      keyboardType="numeric"
+                      maxLength={4}
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                      returnKeyType="done"
+                      accessibilityLabel="Confirm passcode"
+                    />
+                    {!!quickLoginError && (
+                      <View style={s.importErrorWrap}>
+                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      </View>
+                    )}
+                    <View style={s.descriptionActions}>
+                      <Pressable
+                        style={s.descriptionCancel}
+                        onPress={() => setQuickLoginStep("change-new")}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.descriptionCancelText}>Back</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        onPress={handleChangeConfirmPin}
+                        accessibilityRole="button"
+                        disabled={quickLoginConfirmPin.length < 4}
+                      >
+                        <Text style={s.descriptionSaveText}>Done</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
                 {quickLoginStep === "done" && (
                   <View style={s.quickLoginForm}>
                     <Text style={s.quickLoginLabel}>Quick login is active</Text>
                     <Text style={s.note}>
-                      You can sign in with your passcode or biometrics instead of email and password.
+                      Sign in with your passcode or biometrics instead of your email and password.
                     </Text>
+                    <View style={{ marginBottom: space.sm }}>
+                      <Text style={s.cardTitle}>Signed in as</Text>
+                      <Text style={s.note}>{quickLoginEmail}</Text>
+                    </View>
                     <Pressable
                       style={s.manageRow}
                       onPress={handleChangePin}
@@ -935,15 +1239,32 @@ export default function Settings() {
                     >
                       <View style={{ flex: 1 }}>
                         <Text style={s.cardTitle}>Change passcode</Text>
-                        <Text style={s.note}>Create a new 4-digit passcode.</Text>
+                        <Text style={s.note}>
+                          Your current passcode is required to set a new one.
+                        </Text>
                       </View>
                       <Ionicons name="create-outline" size={20} color={C.muted} />
                     </Pressable>
-                    <View style={{ marginTop: space.sm }}>
-                      <Text style={s.note}>
-                        Biometrics: {quickLoginPinSaved ? "enabled" : "disabled"}. Re-run setup to change.
-                      </Text>
-                    </View>
+                    {quickLoginBiometricAvailable && (
+                      <Pressable
+                        style={s.manageRow}
+                        onPress={handleToggleBiometrics}
+                        accessibilityRole="button"
+                        accessibilityState={{ checked: quickLoginBiometricsEnabled }}
+                      >
+                        <View style={{ flex: 1 }}>
+                          <Text style={s.cardTitle}>Biometrics</Text>
+                          <Text style={s.note}>
+                            {quickLoginBiometricsEnabled ? "Enabled" : "Available"}
+                          </Text>
+                        </View>
+                        <Ionicons
+                          name={quickLoginBiometricsEnabled ? "checkbox" : "checkbox-outline"}
+                          size={24}
+                          color={quickLoginBiometricsEnabled ? C.accent : C.muted}
+                        />
+                      </Pressable>
+                    )}
                     <Pressable
                       style={s.dangerBtn}
                       onPress={() => {

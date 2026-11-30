@@ -1,4 +1,3 @@
-import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ElementRef } from "react";
@@ -9,14 +8,17 @@ import { AuthScreen, ErrorBanner, Field, PrimaryButton } from "../lib/auth/ui";
 import { validateEmail, validateLoginPassword } from "../lib/auth/validation";
 import { Palette, useBudget } from "../lib/budget";
 import { supabase } from "../lib/supabase";
+import { authenticateWithBiometrics, getQuickLoginState, hasBiometrics } from "../lib/quickLogin";
+import { quickSignIn, quickSignInWithBiometrics } from "../lib/quickLoginAuth";
+import LockScreen from "../components/LockScreen";
 
 export default function Login() {
   const router = useRouter();
   const { colors: C } = useBudget();
-  const { signIn, rememberedEmail, continueAsGuest, status, hasLocalAuth, hasBiometricsLocal, signInWithPin, signInWithBiometrics } = useAuth();
+  const { signIn, rememberedEmail, status, continueAsGuest } = useAuth();
   const s = useMemo(() => makeStyles(C), [C]);
 
-  // Controlled inputs
+  // Controlled inputs (password form)
   const [emailInput, setEmailInput] = useState<string | null>(null);
   const email = emailInput ?? rememberedEmail;
   const [password, setPassword] = useState("");
@@ -27,10 +29,14 @@ export default function Login() {
   const passwordRef = useRef<ElementRef<typeof TextInput>>(null);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [resendStatus, setResendStatus] = useState("");
-  const [quickLogin, setQuickLogin] = useState(false);
-  const [biometricsAvailable, setBiometricsAvailable] = useState(false);
-  const [quickLoginError, setQuickLoginError] = useState("");
-  const [quickLoginPin, setQuickLoginPin] = useState("");
+
+  // Quick login (passcode / biometrics) state
+  const [showPasswordForm, setShowPasswordForm] = useState(true);
+  const [quickEmail, setQuickEmail] = useState("");
+  const [quickError, setQuickError] = useState("");
+  const [lockedOutUntil, setLockedOutUntil] = useState(0);
+  const [biometricAvailable, setBiometricAvailable] = useState(false);
+  const [biometricsEnabled, setBiometricsEnabled] = useState(false);
 
   const resendConfirmation = async () => {
     if (!email) return;
@@ -48,16 +54,19 @@ export default function Login() {
   useEffect(() => {
     let mounted = true;
     (async () => {
-      const [hasPin, bio] = await Promise.all([hasLocalAuth(), hasBiometricsLocal()]);
-      if (mounted) {
-        setQuickLogin(hasPin || bio);
-        setBiometricsAvailable(bio);
+      const state = await getQuickLoginState();
+      if (!mounted) return;
+      if (state?.email) {
+        setQuickEmail(state.email);
+        setBiometricsEnabled(state.biometricsEnabled);
+        setShowPasswordForm(false);
       }
+      setBiometricAvailable(await hasBiometrics());
     })();
     return () => {
       mounted = false;
     };
-  }, [hasLocalAuth, hasBiometricsLocal]);
+  }, []);
 
   const [enteringGuestMode, setEnteringGuestMode] = useState(false);
 
@@ -67,33 +76,58 @@ export default function Login() {
 
   const enterAsGuest = async () => {
     setEnteringGuestMode(true);
+    // Guest mode has no remote session; quick login is irrelevant here.
+    void setShowPasswordForm(true);
     await continueAsGuest();
   };
 
-  const handleQuickLoginPin = async () => {
-    const pin = quickLoginPin.trim();
-    if (!/^\d{4}$/.test(pin)) {
-      setQuickLoginError("Enter a 4-digit passcode.");
-      return;
-    }
-    setQuickLoginError("");
+  const handleQuickLoginVerify = async (passcode: string) => {
+    setQuickError("");
     setFormError("");
+    setLoading(true);
     try {
-      await signInWithPin(pin);
+      await quickSignIn(passcode);
       router.replace("/");
-    } catch (e) {
-      setQuickLoginError(authErrorMessage(e));
+    } catch (e: any) {
+      setLoading(false);
+      if (e.code === "network") {
+        setQuickError("No connection, try again.");
+        return;
+      }
+      if (e.code === "session-expired" || e.code === "removed") {
+        setShowPasswordForm(true);
+        setQuickError(e.message);
+        return;
+      }
+      // Wrong passcode or lockout: refresh lockout state and show the message.
+      const st = await getQuickLoginState();
+      setLockedOutUntil(st?.lockedOutUntil ?? 0);
+      setQuickError(e.message);
     }
   };
 
   const handleQuickLoginBiometric = async () => {
-    setQuickLoginError("");
+    setQuickError("");
     setFormError("");
     try {
-      await signInWithBiometrics();
+      const result = await authenticateWithBiometrics("Unlock your account");
+      if (!result.success) {
+        setQuickError("Biometrics didn't work. Enter your passcode instead.");
+        return;
+      }
+      await quickSignInWithBiometrics();
       router.replace("/");
-    } catch (e) {
-      setQuickLoginError(authErrorMessage(e));
+    } catch (e: any) {
+      if (e.code === "network") {
+        setQuickError("No connection, try again.");
+        return;
+      }
+      if (e.code === "session-expired" || e.code === "removed") {
+        setShowPasswordForm(true);
+        setQuickError(e.message);
+        return;
+      }
+      setQuickError(e.message);
     }
   };
 
@@ -115,127 +149,107 @@ export default function Login() {
       setLoading(false);
     }
   };
-
-
   return (
     <AuthScreen title="Welcome back" subtitle="Log in to sync your budget, or continue without an account.">
-      {!!formError && <ErrorBanner message={formError} />}
-
-      <Field
-        label="Email"
-        value={email}
-        onChangeText={(t) => {
-          setEmailInput(t);
-          setFormError("");
-          setNeedsConfirmation(false);
-        }}
-        error={submitted && !email.trim() ? errors.email : ""}
-        placeholder="you@example.com"
-        keyboardType="email-address"
-        autoComplete="email"
-        textContentType="emailAddress"
-        returnKeyType="next"
-        onSubmitEditing={() => passwordRef.current?.focus()}
-        editable={!loading}
-      />
-
-      <Field
-        label="Password"
-        secure
-        inputRef={passwordRef}
-        value={password}
-        onChangeText={(t) => {
-          setPassword(t);
-          setFormError("");
-          setNeedsConfirmation(false);
-        }}
-        error={submitted && !password ? errors.password : ""}
-        placeholder="Your password"
-        autoComplete="current-password"
-        textContentType="password"
-        returnKeyType="go"
-        onSubmitEditing={submit}
-        editable={!loading}
-      />
-
-      {needsConfirmation && (
+      {showPasswordForm ? (
         <>
-          <Text style={s.helpText}>
-            Open the latest confirmation email before logging in. If the account is already
-            confirmed, try logging in again or use Forgot password to reset your password.
-          </Text>
-          <Pressable onPress={resendConfirmation} hitSlop={10} accessibilityRole="button">
-            <Text style={s.link}>Resend confirmation email</Text>
-          </Pressable>
-          {!!resendStatus && <Text style={s.helpText}>{resendStatus}</Text>}
-        </>
-      )}
+          {!!formError && <ErrorBanner message={formError} />}
 
-      {quickLogin && (
-        <View style={s.quickSection}>
-          <Text style={s.quickLabel}>Or sign in with</Text>
-          <View style={s.quickRow}>
+          <Field
+            label="Email"
+            value={email}
+            onChangeText={(t) => {
+              setEmailInput(t);
+              setFormError("");
+              setNeedsConfirmation(false);
+            }}
+            error={submitted && !email.trim() ? errors.email : ""}
+            placeholder="you@example.com"
+            keyboardType="email-address"
+            autoComplete="email"
+            textContentType="emailAddress"
+            returnKeyType="next"
+            onSubmitEditing={() => passwordRef.current?.focus()}
+            editable={!loading}
+          />
+
+          <Field
+            label="Password"
+            secure
+            inputRef={passwordRef}
+            value={password}
+            onChangeText={(t) => {
+              setPassword(t);
+              setFormError("");
+              setNeedsConfirmation(false);
+            }}
+            error={submitted && !password ? errors.password : ""}
+            placeholder="Your password"
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+            editable={!loading}
+          />
+
+          {needsConfirmation && (
+            <>
+              <Text style={s.helpText}>
+                Open the latest confirmation email before logging in. If the account is already
+                confirmed, try logging in again or use Forgot password to reset your password.
+              </Text>
+              <Pressable onPress={resendConfirmation} hitSlop={10} accessibilityRole="button">
+                <Text style={s.link}>Resend confirmation email</Text>
+              </Pressable>
+              {!!resendStatus && <Text style={s.helpText}>{resendStatus}</Text>}
+            </>
+          )}
+
+          <View style={s.optionsRow}>
+            <View style={s.rememberWrap}>
+              <Switch
+                value={remember}
+                onValueChange={setRemember}
+                trackColor={{ false: C.line, true: C.income }}
+                thumbColor="#FFFFFF"
+                accessibilityLabel="Remember me"
+              />
+              <Text style={s.rememberText}>Remember email</Text>
+            </View>
             <Pressable
-              style={[s.quickBtn, quickLoginPin.length > 0 && s.quickBtnActive]}
-              onPress={handleQuickLoginPin}
-              disabled={loading}
+              onPress={() => router.push("/forgot-password")}
+              hitSlop={10}
               accessibilityRole="button"
             >
-              <Ionicons name="lock-closed" size={20} color={C.ink} />
-              <Text style={s.quickBtnText}>Passcode</Text>
+              <Text style={s.link}>Forgot password?</Text>
             </Pressable>
-            {biometricsAvailable && (
-              <Pressable
-                style={s.quickBtn}
-                onPress={handleQuickLoginBiometric}
-                disabled={loading}
-                accessibilityRole="button"
-              >
-                <Ionicons name="finger-print" size={20} color={C.ink} />
-                <Text style={s.quickBtnText}>Biometrics</Text>
-              </Pressable>
-            )}
           </View>
-          <View style={s.quickPinWrap}>
-            <TextInput
-              style={s.quickPinInput}
-              value={quickLoginPin}
-              onChangeText={setQuickLoginPin}
-              placeholder="4 digits"
-              placeholderTextColor={C.muted}
-              keyboardType="numeric"
-              maxLength={4}
-              autoCorrect={false}
-              autoCapitalize="none"
-              returnKeyType="go"
-              onSubmitEditing={handleQuickLoginPin}
-              editable={!loading}
-              accessibilityLabel="Passcode"
-            />
-            {!!quickLoginError && (
-              <Text style={s.quickError}>{quickLoginError}</Text>
-            )}
-          </View>
-        </View>
-      )}
 
-      <View style={s.optionsRow}>
-        <View style={s.rememberWrap}>
-          <Switch
-            value={remember}
-            onValueChange={setRemember}
-            trackColor={{ false: C.line, true: C.income }}
-            thumbColor="#FFFFFF"
-            accessibilityLabel="Remember me"
+          <PrimaryButton label="Log in" onPress={submit} loading={loading} />
+        </>
+      ) : (
+        <>
+          <LockScreen
+            email={quickEmail}
+            onVerify={handleQuickLoginVerify}
+            onBiometric={handleQuickLoginBiometric}
+            biometricEnabled={biometricsEnabled}
+            biometricAvailable={biometricAvailable}
+            error={quickError}
+            lockedOutUntil={lockedOutUntil}
+            onForgot={() => setShowPasswordForm(true)}
           />
-          <Text style={s.rememberText}>Remember email</Text>
-        </View>
-        <Pressable onPress={() => router.push("/forgot-password")} hitSlop={10} accessibilityRole="button">
-          <Text style={s.link}>Forgot password?</Text>
-        </Pressable>
-      </View>
-
-      <PrimaryButton label="Log in" onPress={submit} loading={loading} />
+          <View style={s.optionsRow}>
+            <Pressable
+              onPress={() => setShowPasswordForm(true)}
+              hitSlop={10}
+              accessibilityRole="button"
+            >
+              <Text style={s.link}>Use password instead</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
 
       <View style={s.guestSection}>
         <Pressable
@@ -281,36 +295,5 @@ const makeStyles = (C: Palette) =>
     guestButtonText: { fontSize: 16, fontWeight: "700", color: C.ink },
     guestNote: { fontSize: 14, textAlign: "center", color: C.muted },
     switchRow: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 4 },
-    quickSection: { marginTop: 16, gap: 10 },
-    quickLabel: { fontSize: 13, color: C.muted, textAlign: "center" },
-    quickRow: { flexDirection: "row", justifyContent: "center", gap: 10 },
-    quickBtn: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 6,
-      minHeight: 44,
-      minWidth: 110,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: C.line,
-      backgroundColor: C.card,
-    },
-    quickBtnActive: { borderColor: C.accent, backgroundColor: C.accent },
-    quickBtnText: { fontSize: 15, fontWeight: "700", color: C.ink },
-    quickPinWrap: { marginTop: 8 },
-    quickPinInput: {
-      width: 120,
-      minHeight: 44,
-      alignSelf: "center",
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: C.line,
-      backgroundColor: C.card,
-      paddingHorizontal: 12,
-      fontSize: 16,
-      color: C.ink,
-      textAlign: "center",
-    },
-    quickError: { fontSize: 13, color: C.expense, textAlign: "center", marginTop: 6 },
   });
+

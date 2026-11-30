@@ -10,6 +10,7 @@ import UndoBar from "../lib/UndoBar";
 import { AuthProvider, useAuth } from "../lib/auth/AuthContext";
 import { BudgetProvider, useBudget } from "../lib/budget";
 import { LockProvider, useLock } from "../lib/lock";
+import { startQuickLoginSync } from "../lib/quickLoginAuth";
 
 // Keep the splash screen up until everything needed for the first screen is ready
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -38,6 +39,11 @@ function Root() {
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [all]);
+
+  // Keep the stored refresh token in sync with Supabase while quick login is enabled.
+  useEffect(() => {
+    void startQuickLoginSync();
+  }, []);
 
   // First launch: splash covers this. Later (log in / out): a plain background, no white flash.
   if (!all) return shown ? <View style={{ flex: 1, backgroundColor: colors.bg }} /> : null;

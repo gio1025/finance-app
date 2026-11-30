@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { AppState, Platform } from "react-native";
 import "react-native-url-polyfill/auto";
+import { quickLoginFetch } from "./quickLogin";
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -156,6 +157,10 @@ export const supabase =
           persistSession: true,
           detectSessionInUrl: false,
         },
+        // While quick login is enabled, logout only clears the local session
+        // (quickLoginFetch returns 204 for /auth/v1/logout) so the refresh
+        // token stays valid on the server and passwordless return works.
+        global: { fetch: quickLoginFetch },
       })
     : null;
 

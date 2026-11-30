@@ -963,10 +963,44 @@ export default function Settings() {
                     <Text style={s.sheetTitle}>
                       {quickLoginStep === "done" ? "Quick login" : "Set up quick login"}
                     </Text>
+                    <View style={s.quickLoginStepper}>
+                      {[
+                        { key: "pin", label: "Passcode" },
+                        { key: "biometric", label: "Biometrics" },
+                        { key: "done", label: "Done" },
+                      ].map((step, i) => {
+                        const active =
+                          quickLoginStep === step.key ||
+                          (quickLoginStep === "done" && step.key === "done") ||
+                          (quickLoginStep === "confirm" && step.key === "pin") ||
+                          (quickLoginStep.startsWith("change") && step.key === "pin");
+                        const completed =
+                          quickLoginStep === "done" ||
+                          (quickLoginStep === "biometric" && step.key === "pin") ||
+                          (quickLoginStep.startsWith("change") && step.key === "pin" && quickLoginStep !== "change-current") ||
+                          (quickLoginStep === "change-confirm" && step.key === "pin");
+                        return (
+                          <View key={step.key} style={[s.quickLoginStep, active && s.quickLoginStepActive]}>
+                            <View style={[s.quickLoginStepCircle, active && s.quickLoginStepCircleActive]}>
+                              {completed ? (
+                                <Ionicons name="checkmark" size={12} color={C.onAccent} />
+                              ) : (
+                                <Text style={s.quickLoginStepText}>{i + 1}</Text>
+                              )}
+                            </View>
+                            <Text style={[s.quickLoginStepLabel, active && s.quickLoginStepLabelActive]}>
+                              {step.label}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
                     <Text style={s.descriptionSubtitle}>
                       {quickLoginStep === "done"
                         ? "Manage your passcode and biometric login."
-                        : "Create a 4-digit passcode for faster sign-in."}
+                        : quickLoginStep.startsWith("change")
+                          ? "Update your passcode."
+                          : "Create a 4-digit passcode for faster sign-in."}
                     </Text>
                   </View>
                   <Pressable
@@ -1223,23 +1257,24 @@ export default function Settings() {
                   </View>
                 )}
                 {quickLoginStep === "done" && (
-                  <View style={s.quickLoginForm}>
-                    <Text style={s.quickLoginLabel}>Quick login is active</Text>
-                    <Text style={s.note}>
+                  <View style={s.quickLoginDone}>
+                    <View style={s.quickLoginDoneIcon}>
+                      <Ionicons name="checkmark-circle" size={48} color={C.income} />
+                    </View>
+                    <Text style={s.quickLoginDoneTitle}>Quick login is active</Text>
+                    <Text style={s.quickLoginDoneSub}>
                       Sign in with your passcode or biometrics instead of your email and password.
                     </Text>
-                    <View style={{ marginBottom: space.sm }}>
-                      <Text style={s.cardTitle}>Signed in as</Text>
-                      <Text style={s.note}>{quickLoginEmail}</Text>
+                    <View style={s.card}>
+                      <View style={s.cardRow}>
+                        <Text style={s.cardLabel}>Signed in as</Text>
+                        <Text style={s.cardValue}>{quickLoginEmail}</Text>
+                      </View>
                     </View>
-                    <Pressable
-                      style={s.manageRow}
-                      onPress={handleChangePin}
-                      accessibilityRole="button"
-                    >
+                    <Pressable style={s.manageRow} onPress={handleChangePin} accessibilityRole="button">
                       <View style={{ flex: 1 }}>
-                        <Text style={s.cardTitle}>Change passcode</Text>
-                        <Text style={s.note}>
+                        <Text style={s.manageRowTitle}>Change passcode</Text>
+                        <Text style={s.manageRowSub}>
                           Your current passcode is required to set a new one.
                         </Text>
                       </View>
@@ -1253,8 +1288,8 @@ export default function Settings() {
                         accessibilityState={{ checked: quickLoginBiometricsEnabled }}
                       >
                         <View style={{ flex: 1 }}>
-                          <Text style={s.cardTitle}>Biometrics</Text>
-                          <Text style={s.note}>
+                          <Text style={s.manageRowTitle}>Biometrics</Text>
+                          <Text style={s.manageRowSub}>
                             {quickLoginBiometricsEnabled ? "Enabled" : "Available"}
                           </Text>
                         </View>
@@ -2067,5 +2102,93 @@ const makeStyles = (C: Palette) => {
     searchInput: { flex: 1, fontSize: 17, color: C.ink, height: 48 },
     emptyWrap: { alignItems: "center", gap: space.md, paddingVertical: space.xl, paddingHorizontal: space.xl },
     emptyText: { fontSize: 15, color: C.muted, textAlign: "center" },
+    quickLoginStepper: {
+      flexDirection: "row",
+      justifyContent: "center",
+      gap: 8,
+      marginTop: space.md,
+    },
+    quickLoginStep: {
+      flexDirection: "column",
+      alignItems: "center",
+      gap: 4,
+    },
+    quickLoginStepActive: {},
+    quickLoginStepCircle: {
+      width: 24,
+      height: 24,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: C.line,
+      backgroundColor: C.card,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    quickLoginStepCircleActive: {
+      borderColor: C.accent,
+      backgroundColor: C.accent,
+    },
+    quickLoginStepText: {
+      fontSize: 13,
+      fontWeight: "700",
+      color: C.muted,
+    },
+    quickLoginStepLabel: {
+      fontSize: 11,
+      fontWeight: "600",
+      color: C.textTertiary,
+    },
+    quickLoginStepLabelActive: {
+      color: C.accent,
+    },
+    quickLoginDone: {
+      alignItems: "center",
+      gap: space.md,
+    },
+    quickLoginDoneIcon: {
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: C.incomeSoft ?? C.income,
+      alignItems: "center",
+      justifyContent: "center",
+      marginBottom: 8,
+    },
+    quickLoginDoneTitle: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: C.ink,
+      textAlign: "center",
+    },
+    quickLoginDoneSub: {
+      fontSize: 15,
+      color: C.textSecondary,
+      textAlign: "center",
+      lineHeight: 22,
+    },
+    cardRow: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    cardLabel: {
+      fontSize: 13,
+      color: C.textTertiary,
+      fontWeight: "600",
+    },
+    cardValue: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: C.ink,
+    },
+    manageRowTitle: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: C.ink,
+    },
+    manageRowSub: {
+      fontSize: 13,
+      color: C.muted,
+    },
   });
 };

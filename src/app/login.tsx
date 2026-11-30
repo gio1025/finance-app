@@ -229,24 +229,28 @@ export default function Login() {
         </>
       ) : (
         <>
-          <LockScreen
-            email={quickEmail}
-            onVerify={handleQuickLoginVerify}
-            onBiometric={handleQuickLoginBiometric}
-            biometricEnabled={biometricsEnabled}
-            biometricAvailable={biometricAvailable}
-            error={quickError}
-            lockedOutUntil={lockedOutUntil}
-            onForgot={() => setShowPasswordForm(true)}
-          />
-          <View style={s.optionsRow}>
-            <Pressable
-              onPress={() => setShowPasswordForm(true)}
-              hitSlop={10}
-              accessibilityRole="button"
-            >
-              <Text style={s.link}>Use password instead</Text>
-            </Pressable>
+          <View style={s.quickCard}>
+            <Text style={s.quickCardTitle}>Quick sign-in</Text>
+            <Text style={s.quickCardSub}>Sign in as {quickEmail}</Text>
+            <LockScreen
+              email={quickEmail}
+              onVerify={handleQuickLoginVerify}
+              onBiometric={handleQuickLoginBiometric}
+              biometricEnabled={biometricsEnabled}
+              biometricAvailable={biometricAvailable}
+              error={quickError}
+              lockedOutUntil={lockedOutUntil}
+              onForgot={() => setShowPasswordForm(true)}
+            />
+            <View style={s.quickCardFooter}>
+              <Pressable
+                onPress={() => setShowPasswordForm(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+              >
+                <Text style={s.quickCardLink}>Use password instead</Text>
+              </Pressable>
+            </View>
           </View>
         </>
       )}
@@ -295,5 +299,38 @@ const makeStyles = (C: Palette) =>
     guestButtonText: { fontSize: 16, fontWeight: "700", color: C.ink },
     guestNote: { fontSize: 14, textAlign: "center", color: C.muted },
     switchRow: { flexDirection: "row", justifyContent: "center", gap: 6, marginTop: 4 },
+    quickCard: {
+      backgroundColor: C.card,
+      borderRadius: 18,
+      borderWidth: 1,
+      borderColor: C.line,
+      padding: 20,
+      marginBottom: 16,
+    },
+    quickCardTitle: {
+      fontSize: 18,
+      fontWeight: "800",
+      color: C.ink,
+      marginBottom: 4,
+      textAlign: "center",
+    },
+    quickCardSub: {
+      fontSize: 14,
+      color: C.textSecondary,
+      textAlign: "center",
+      marginBottom: 16,
+    },
+    quickCardFooter: {
+      marginTop: 16,
+      borderTopWidth: 1,
+      borderTopColor: C.line,
+      paddingTop: 12,
+    },
+    quickCardLink: {
+      fontSize: 15,
+      fontWeight: "600",
+      color: C.accent,
+      textAlign: "center",
+    },
   });
 

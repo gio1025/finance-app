@@ -27,6 +27,7 @@ export type AuthErrorCode =
   | "verification-failed"
   | "backend-not-configured"
   | "provider-unavailable"
+  | "no-session"
   | "unknown";
 
 // Friendly, user-facing messages for every error code
@@ -47,6 +48,7 @@ const MESSAGES: Record<AuthErrorCode, string> = {
   "backend-not-configured":
     "Supabase isn't connected yet. Add the project URL and publishable key, then restart the app.",
   "provider-unavailable": "This sign-in option isn't set up yet. Use your email for now.",
+  "no-session": "No saved account session. Sign in with email and password first.",
   unknown: "Something went wrong. Please try again.",
 };
 

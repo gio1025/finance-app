@@ -19,7 +19,7 @@ import {
   setUpLocalAuth,
   verifyPin,
 } from "./localAuthService";
-import { AuthService, AuthUser, Session, SignUpInput, SocialProvider } from "./types";
+import { AuthService, AuthUser, Session, SignUpInput, SocialProvider, authError } from "./types";
 
 const service: AuthService = supabaseAuthService;
 
@@ -195,11 +195,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithPin = useCallback(async (pin: string) => {
     const result = await verifyPin(pin);
     if (!result.ok) throw new Error(result.error ?? "invalid-pin");
-  }, []);
+    const restored = await service.getSession();
+    if (!restored) throw authError("no-session");
+    finish(restored, true);
+  }, [finish]);
   const signInWithBiometrics = useCallback(async () => {
     const result = await authenticateWithBiometrics("Unlock your budget");
     if (!result.success) throw new Error(result.error ?? "biometric-failed");
-  }, []);
+    const restored = await service.getSession();
+    if (!restored) throw authError("no-session");
+    finish(restored, true);
+  }, [finish]);
   const removeLocalAuthCallback = useCallback(async () => {
     await removeLocalAuth();
   }, []);

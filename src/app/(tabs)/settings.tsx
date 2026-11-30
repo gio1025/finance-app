@@ -2000,8 +2000,8 @@ const makeStyles = (C: Palette) => {
       fontSize: 15,
     },
     descriptionError: { color: C.expense, fontSize: 13 },
-    importErrorWrap: { marginHorizontal: space.xl, marginBottom: space.sm },
-    importErrorText: { color: C.expense, fontSize: 13, marginBottom: space.sm },
+    importErrorWrap: { marginHorizontal: space.md, marginBottom: space.sm },
+    importErrorText: { color: C.expense, fontSize: 13 },
     importInput: {
       flex: 1,
       minHeight: 200,

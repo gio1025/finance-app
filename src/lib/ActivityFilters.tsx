@@ -357,14 +357,6 @@ function ActivityFilters({
           <Pressable style={s.menu} onPress={() => {}}>
             <View style={s.modalHeader}>
               <Text style={s.menuTitle}>All descriptions</Text>
-              <Pressable
-                style={s.clearSearch}
-                onPress={() => setAllDescSearch("")}
-                disabled={!allDescSearch}
-                accessibilityRole="button"
-              >
-                <Ionicons name="close-circle" size={18} color={C.textSecondary} />
-              </Pressable>
             </View>
             <View style={s.searchBar}>
               <Ionicons name="search-outline" size={18} color={C.textSecondary} />
@@ -428,16 +420,6 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       alignItems: "center",
       paddingHorizontal: 4,
       marginBottom: 6,
-    },
-    clearSearch: {
-      width: 32,
-      height: 32,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: C.hairline,
-      backgroundColor: C.canvas,
-      alignItems: "center",
-      justifyContent: "center",
     },
     searchBar: {
       flexDirection: "row",

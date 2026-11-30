@@ -261,7 +261,6 @@ export default function Login() {
               biometricAvailable={biometricAvailable}
               error={quickError}
               lockedOutUntil={lockedOutUntil}
-              onForgot={() => setShowPasswordForm(true)}
             />
             <View style={s.quickCardFooter}>
               <Pressable

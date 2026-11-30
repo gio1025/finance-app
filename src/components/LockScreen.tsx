@@ -13,7 +13,6 @@ type Props = {
   biometricAvailable: boolean;
   error: string;
   lockedOutUntil: number;
-  onForgot: () => void;
 };
 
 export default function QuickLoginLockScreen({
@@ -24,7 +23,6 @@ export default function QuickLoginLockScreen({
   biometricAvailable,
   error,
   lockedOutUntil,
-  onForgot,
 }: Props) {
   const { colors: C } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
@@ -71,11 +69,6 @@ export default function QuickLoginLockScreen({
     }, 350);
     return () => clearTimeout(id);
   }, [biometricEnabled, biometricAvailable, handleBiometric]);
-
-  const handleForgot = () => {
-    prompted.current = false;
-    onForgot();
-  };
 
   const handleComplete = async (passcode: string) => {
     try {
@@ -157,14 +150,6 @@ export default function QuickLoginLockScreen({
                 onComplete={handleComplete}
                 onBiometric={biometricEnabled && !disabled ? handleBiometric : undefined}
               />
-              <Pressable
-                onPress={handleForgot}
-                hitSlop={12}
-                style={s.forgot}
-                accessibilityRole="button"
-              >
-                <Text style={s.forgotText}>Sign in with password</Text>
-              </Pressable>
             </>
           )}
         </View>

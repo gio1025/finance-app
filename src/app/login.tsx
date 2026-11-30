@@ -196,31 +196,26 @@ export default function Login() {
               </Pressable>
             )}
           </View>
-          {quickLoginPin.length > 0 && (
-            <View style={s.quickPinWrap}>
-              <TextInput
-                style={s.quickPinInput}
-                value={quickLoginPin}
-                onChangeText={setQuickLoginPin}
-                placeholder="4 digits"
-                placeholderTextColor={C.muted}
-                keyboardType="numeric"
-                maxLength={4}
-                autoCorrect={false}
-                autoCapitalize="none"
-                returnKeyType="go"
-                onSubmitEditing={handleQuickLoginPin}
-                editable={!loading}
-                accessibilityLabel="Passcode"
-              />
-              {!!quickLoginError && (
-                <Text style={s.quickError}>{quickLoginError}</Text>
-              )}
-            </View>
-          )}
-          {!quickLoginPin.length && quickLoginError && (
-            <Text style={s.quickError}>{quickLoginError}</Text>
-          )}
+          <View style={s.quickPinWrap}>
+            <TextInput
+              style={s.quickPinInput}
+              value={quickLoginPin}
+              onChangeText={setQuickLoginPin}
+              placeholder="4 digits"
+              placeholderTextColor={C.muted}
+              keyboardType="numeric"
+              maxLength={4}
+              autoCorrect={false}
+              autoCapitalize="none"
+              returnKeyType="go"
+              onSubmitEditing={handleQuickLoginPin}
+              editable={!loading}
+              accessibilityLabel="Passcode"
+            />
+            {!!quickLoginError && (
+              <Text style={s.quickError}>{quickLoginError}</Text>
+            )}
+          </View>
         </View>
       )}
 

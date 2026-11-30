@@ -30,6 +30,6 @@ export default defineConfig({
         url: baseURL,
         reuseExistingServer: !process.env.CI,
         timeout: 180_000,
-        env: { ...process.env, BROWSER: "none" },
+        env: { ...process.env, BROWSER: "none", EXPO_NO_TELEMETRY: "1" },
       },
 });

@@ -54,7 +54,12 @@
     "deploy:web": "node ./scripts/build-web.js && npx wrangler pages deploy dist",
     "pages:preview": "npx wrangler pages dev dist",
     "lint": "expo lint",
-    "test:e2e": "playwright test"
+    "seed:entries": "node ./scripts/seed-entries.js",
+    "test:e2e": "playwright test",
+    "db:status": "node scripts/dev-db.js status",
+    "db:diff": "node scripts/dev-db.js diff",
+    "db:push": "node scripts/dev-db.js push",
+    "db:pull": "node scripts/dev-db.js pull"
   },
   "private": true
 }

@@ -104,18 +104,32 @@ export function MoneyText({
 
 /* ---------- day grouping ---------- */
 
+const dayLabelCache = new Map<string, { label: string; dateStamp: string }>();
+
 export function dayLabel(date: string) {
   const today = toDateStr(new Date());
+  const cached = dayLabelCache.get(date);
+  if (cached && cached.dateStamp === today) {
+    return cached.label;
+  }
   const y = new Date();
   y.setDate(y.getDate() - 1);
-  if (date === today) return "Today";
-  if (date === toDateStr(y)) return "Yesterday";
-  const d = new Date(date + "T00:00:00");
-  const sameYear = d.getFullYear() === new Date().getFullYear();
-  return d.toLocaleDateString(
-    undefined,
-    sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" }
-  );
+  const yesterday = toDateStr(y);
+  let label: string;
+  if (date === today) {
+    label = "Today";
+  } else if (date === yesterday) {
+    label = "Yesterday";
+  } else {
+    const d = new Date(date + "T00:00:00");
+    const sameYear = d.getFullYear() === new Date().getFullYear();
+    label = d.toLocaleDateString(
+      undefined,
+      sameYear ? { day: "numeric", month: "short" } : { day: "numeric", month: "short", year: "numeric" }
+    );
+  }
+  dayLabelCache.set(date, { label, dateStamp: today });
+  return label;
 }
 
 /** Entries must already be sorted newest first */

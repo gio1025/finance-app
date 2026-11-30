@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { SavedDescription, SavedDescriptionType } from "../lib/budget";
 import { Palette, confirmAction, useBudget } from "../lib/budget";
-import { layout, SCREEN_INSET } from "../lib/theme";
+import { layout, SCREEN_INSET, space } from "../lib/theme";
 import { EmptyState, PageHeader } from "../lib/ui";
 
 export default function Descriptions() {
@@ -213,27 +213,27 @@ const makeStyles = (C: Palette) =>
       maxWidth: layout.readingMaxWidth,
       alignSelf: "center",
       paddingHorizontal: SCREEN_INSET,
-      paddingTop: layout.pageTop,
-      paddingBottom: 40,
+      paddingTop: space.xxl,
+      paddingBottom: space.huge,
     },
-    header: { marginBottom: 24 },
+    header: { marginBottom: space.xxl },
     addButton: {
-      minHeight: 40,
+      minHeight: space.huge,
       flexDirection: "row",
       alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 12,
-      borderRadius: 12,
+      gap: space.xs,
+      paddingHorizontal: space.sm,
+      borderRadius: space.md,
       backgroundColor: C.accent,
     },
     addLabel: { color: C.onAccent, fontSize: 14, fontWeight: "700" },
     editor: {
-      padding: 16,
-      marginBottom: 16,
-      gap: 12,
+      padding: space.lg,
+      marginBottom: space.lg,
+      gap: space.md,
       borderWidth: 1,
       borderColor: C.hairline,
-      borderRadius: 16,
+      borderRadius: space.lg,
       backgroundColor: C.surface,
     },
     editorTitle: { fontSize: 16, fontWeight: "700", color: C.textPrimary },

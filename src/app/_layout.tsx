@@ -3,7 +3,7 @@ import { useFonts } from "expo-font";
 import Ionicons from "@expo/vector-icons/Ionicons";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { ReactNode, useEffect, useRef } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import { View } from "react-native";
 import LockScreen from "../lib/LockScreen";
 import UndoBar from "../lib/UndoBar";
@@ -29,17 +29,18 @@ function Root() {
   const authenticated = status === "signedIn";
   const canUseApp = authenticated || status === "guest";
   const all = loaded && ready;
-  const shown = useRef(false);
+  const [shown, setShown] = useState(false);
 
   useEffect(() => {
     if (all) {
-      shown.current = true;
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setShown(true);
       SplashScreen.hideAsync().catch(() => {});
     }
   }, [all]);
 
   // First launch: splash covers this. Later (log in / out): a plain background, no white flash.
-  if (!all) return shown.current ? <View style={{ flex: 1, backgroundColor: colors.bg }} /> : null;
+  if (!all) return shown ? <View style={{ flex: 1, backgroundColor: colors.bg }} /> : null;
 
   return (
     <>
@@ -51,6 +52,7 @@ function Root() {
         <Stack.Protected guard={canUseApp}>
           <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
           <Stack.Screen name="about" options={{ presentation: "modal" }} />
+          <Stack.Screen name="category-management" options={{ presentation: "modal" }} />
           <Stack.Screen name="categories" options={{ presentation: "modal" }} />
           <Stack.Screen name="descriptions" options={{ presentation: "modal" }} />
           <Stack.Screen name="pin" options={{ presentation: "modal" }} />
@@ -73,11 +75,12 @@ function Root() {
 }
 
 export default function RootLayout() {
-  const [iconsLoaded, iconFontError] = useFonts(Ionicons.font);
-
-  // Keep the splash screen visible until Ionicons is ready, so web deployments
-  // don't briefly or permanently show missing-glyph boxes.
-  if (!iconsLoaded && !iconFontError) return null;
+  // Preload the icon font in the background. Rendering is NOT blocked on font
+  // load — the @font-face is already in the HTML (injected by Expo SSR) and the
+  // browser loads it in parallel. Icons may show as blank boxes for a frame
+  // until the font is ready, but the app is never stuck blank if the font load
+  // stalls or errors on web.
+  void useFonts(Ionicons.font);
 
   return (
     <AuthProvider>

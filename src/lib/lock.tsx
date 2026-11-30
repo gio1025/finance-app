@@ -13,6 +13,7 @@ import {
 } from "react";
 import { AppState, Platform } from "react-native";
 import { useBudget } from "./budget";
+import { useAuth } from "./auth/AuthContext";
 
 export const DEFAULT_PIN_LENGTH: 4 | 6 = 4;
 export type PinLength = 4 | 6;
@@ -25,6 +26,23 @@ export type LockAfterMs =
   | 1_800_000
   | 3_600_000;
 export type BiometricSecurity = "weak" | "strong";
+
+export type AutoLogoutMs =
+  | 0
+  | 3_600_000
+  | 14_400_000
+  | 43_200_000
+  | 86_400_000
+  | 172_800_000;
+
+export const AUTO_LOGOUT_OPTIONS: { value: AutoLogoutMs; label: string }[] = [
+  { value: 0, label: "Disabled" },
+  { value: 3_600_000, label: "1 hour" },
+  { value: 14_400_000, label: "4 hours" },
+  { value: 43_200_000, label: "12 hours" },
+  { value: 86_400_000, label: "24 hours" },
+  { value: 172_800_000, label: "48 hours" },
+];
 
 export const LOCK_AFTER_OPTIONS: { value: LockAfterMs; label: string }[] = [
   { value: 0, label: "Immediately" },
@@ -45,6 +63,8 @@ const FAIL_KEY = "budget-lock-fails-v1"; // "count|until"
 const PIN_LENGTH_KEY = "budget-lock-pin-length-v1";
 const LOCK_AFTER_KEY = "budget-lock-after-ms-v1";
 const BIO_SECURITY_KEY = "budget-lock-biometric-security-v1";
+const AUTO_LOGOUT_ENABLED_KEY = "budget-lock-auto-logout-enabled-v1";
+const AUTO_LOGOUT_AFTER_KEY = "budget-lock-auto-logout-after-ms-v1";
 
 // The PIN lives in the phone's secure storage (the browser preview falls back to normal storage)
 const secureGet = (k: string) =>
@@ -101,6 +121,8 @@ type LockValue = {
   pinLength: PinLength;
   lockAfterMs: LockAfterMs;
   biometricSecurityLevel: BiometricSecurity;
+  autoLogoutEnabled: boolean;
+  autoLogoutAfterMs: AutoLogoutMs;
   verifyPin: (pin: string) => Promise<VerifyResult>;
   setPin: (pin: string) => Promise<void>;
   removePin: () => Promise<void>;
@@ -111,6 +133,8 @@ type LockValue = {
   setPinLength: (length: PinLength) => Promise<boolean>;
   setLockAfterMs: (ms: LockAfterMs) => Promise<void>;
   setBiometricSecurityLevel: (level: BiometricSecurity) => Promise<void>;
+  setAutoLogoutEnabled: (on: boolean) => Promise<void>;
+  setAutoLogoutAfterMs: (ms: AutoLogoutMs) => Promise<void>;
 };
 
 const LockContext = createContext<LockValue | null>(null);
@@ -123,6 +147,7 @@ export function useLock() {
 
 export function LockProvider({ children }: { children: ReactNode }) {
   const { clearAll } = useBudget();
+  const { signOut } = useAuth();
   const [ready, setReady] = useState(false);
   const [enabled, setEnabled] = useState(false);
   const [locked, setLocked] = useState(false);
@@ -133,6 +158,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
   const [pinLength, setPinLengthState] = useState<PinLength>(DEFAULT_PIN_LENGTH);
   const [lockAfterMs, setLockAfterMsState] = useState<LockAfterMs>(30_000);
   const [bioSecurity, setBioSecurityState] = useState<BiometricSecurity>("weak");
+  const [autoLogoutEnabled, setAutoLogoutEnabledState] = useState(false);
+  const [autoLogoutAfterMs, setAutoLogoutAfterMsState] = useState<AutoLogoutMs>(86_400_000);
 
   const enabledRef = useRef(false);
   const failsRef = useRef(0);
@@ -143,13 +170,15 @@ export function LockProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     (async () => {
       try {
-        const [pin, bio, fails, rawLen, rawAfter, rawSec] = await Promise.all([
+        const [pin, bio, fails, rawLen, rawAfter, rawSec, rawAutoEnabled, rawAutoAfter] = await Promise.all([
           secureGet(PIN_KEY).catch(() => null),
           AsyncStorage.getItem(BIO_KEY).catch(() => null),
           secureGet(FAIL_KEY).catch(() => null),
           AsyncStorage.getItem(PIN_LENGTH_KEY).catch(() => null),
           AsyncStorage.getItem(LOCK_AFTER_KEY).catch(() => null),
           AsyncStorage.getItem(BIO_SECURITY_KEY).catch(() => null),
+          AsyncStorage.getItem(AUTO_LOGOUT_ENABLED_KEY).catch(() => null),
+          AsyncStorage.getItem(AUTO_LOGOUT_AFTER_KEY).catch(() => null),
         ]);
         const has = !!pin;
         enabledRef.current = has;
@@ -160,6 +189,10 @@ export function LockProvider({ children }: { children: ReactNode }) {
         if (rawAfter && LOCK_AFTER_OPTIONS.some((o) => o.value === Number(rawAfter)))
           setLockAfterMsState(Number(rawAfter) as LockAfterMs);
         if (rawSec === "weak" || rawSec === "strong") setBioSecurityState(rawSec);
+        if (rawAutoEnabled === "1" || rawAutoEnabled === "true")
+          setAutoLogoutEnabledState(true);
+        if (rawAutoAfter && AUTO_LOGOUT_OPTIONS.some((o) => o.value === Number(rawAutoAfter)))
+          setAutoLogoutAfterMsState(Number(rawAutoAfter) as AutoLogoutMs);
         if (fails) {
           const [c, u] = fails.split("|").map(Number);
           failsRef.current = c || 0;
@@ -175,7 +208,7 @@ export function LockProvider({ children }: { children: ReactNode }) {
 
   // Lock again after time away, and hide the contents while in the background
   useEffect(() => {
-    const sub = AppState.addEventListener("change", (state) => {
+    const sub = AppState.addEventListener("change", async (state) => {
       setInactive(state !== "active");
       if (state === "background") leftAt.current = Date.now();
       if (state === "active") {
@@ -183,10 +216,16 @@ export function LockProvider({ children }: { children: ReactNode }) {
         const away = leftAt.current ? Date.now() - leftAt.current : 0;
         leftAt.current = null;
         if (enabledRef.current && away > lockAfterMs) setLocked(true);
+        // Auto-logout works independently of the PIN lock — signs the user out
+        // even when app lock is disabled.
+        if (autoLogoutEnabled && away > autoLogoutAfterMs) {
+          await signOut();
+          setLocked(false);
+        }
       }
     });
     return () => sub.remove();
-  }, [lockAfterMs]);
+  }, [lockAfterMs, autoLogoutEnabled, autoLogoutAfterMs, signOut]);
 
   const saveFails = useCallback((count: number, until: number) => {
     failsRef.current = count;
@@ -323,6 +362,20 @@ export function LockProvider({ children }: { children: ReactNode }) {
     [bioSecurity]
   );
 
+  const setAutoLogoutEnabled = useCallback(async (on: boolean) => {
+    await AsyncStorage.setItem(AUTO_LOGOUT_ENABLED_KEY, on ? "1" : "0");
+    setAutoLogoutEnabledState(on);
+  }, []);
+
+  const setAutoLogoutAfterMs = useCallback(
+    async (ms: AutoLogoutMs) => {
+      if (ms === autoLogoutAfterMs) return;
+      await AsyncStorage.setItem(AUTO_LOGOUT_AFTER_KEY, String(ms));
+      setAutoLogoutAfterMsState(ms);
+    },
+    [autoLogoutAfterMs]
+  );
+
   const value = useMemo<LockValue>(
     () => ({
       ready,
@@ -335,6 +388,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
       pinLength,
       lockAfterMs,
       biometricSecurityLevel: bioSecurity,
+      autoLogoutEnabled,
+      autoLogoutAfterMs,
       verifyPin,
       setPin,
       removePin,
@@ -345,6 +400,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
       setPinLength,
       setLockAfterMs,
       setBiometricSecurityLevel,
+      setAutoLogoutEnabled,
+      setAutoLogoutAfterMs,
     }),
     [
       ready,
@@ -357,6 +414,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
       pinLength,
       lockAfterMs,
       bioSecurity,
+      autoLogoutEnabled,
+      autoLogoutAfterMs,
       verifyPin,
       setPin,
       removePin,
@@ -367,6 +426,8 @@ export function LockProvider({ children }: { children: ReactNode }) {
       setPinLength,
       setLockAfterMs,
       setBiometricSecurityLevel,
+      setAutoLogoutEnabled,
+      setAutoLogoutAfterMs,
     ]
   );
 

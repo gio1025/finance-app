@@ -2,6 +2,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import {
+  Alert,
+  Clipboard,
   FlatList,
   KeyboardAvoidingView,
   Modal,
@@ -36,10 +38,8 @@ import type {
   SavedDescription,
   SavedDescriptionType,
 } from "../../lib/budget";
-import SecurityCard from "../../lib/SecurityCard";
-import { useLock } from "../../lib/lock";
 import { NavItem, useNavigationPreferences } from "../../lib/navigationPreferences";
-import { layout, SCREEN_INSET } from "../../lib/theme";
+import { layout, SCREEN_INSET, space } from "../../lib/theme";
 import { PageHeader } from "../../lib/ui";
 
 const THEMES = [
@@ -70,6 +70,8 @@ export default function Settings() {
     addRecurringRule,
     updateRecurringRule,
     stopRecurringRule,
+    exportBudget,
+    importBudget,
     savedDescriptions,
     addSavedDescription,
     updateSavedDescription,
@@ -79,8 +81,7 @@ export default function Settings() {
   } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
   const router = useRouter();
-  const { user, signOut } = useAuth();
-  const lock = useLock();
+  const { user, signOut, hasLocalAuth, hasBiometricsLocal, isBiometricEnabledLocal, setUpLocalAuth, removeLocalAuth } = useAuth();
   const { order: navOrder, move: moveNavItem } = useNavigationPreferences();
   const { width } = useWindowDimensions();
   const desktop = Platform.OS === "web" && width >= layout.desktopBreakpoint;
@@ -91,6 +92,16 @@ export default function Settings() {
   const [descriptionsOpen, setDescriptionsOpen] = useState(false);
   const [navOrderOpen, setNavOrderOpen] = useState(false);
   const [editingDescription, setEditingDescription] = useState<SavedDescription | null>(null);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importJson, setImportJson] = useState("");
+  const [importError, setImportError] = useState("");
+  const [quickLoginOpen, setQuickLoginOpen] = useState(false);
+  const [quickLoginStep, setQuickLoginStep] = useState<"pin" | "confirm" | "biometric" | "done">("pin");
+  const [quickLoginPin, setQuickLoginPin] = useState("");
+  const [quickLoginConfirmPin, setQuickLoginConfirmPin] = useState("");
+  const [quickLoginEnableBiometric, setQuickLoginEnableBiometric] = useState(false);
+  const [quickLoginError, setQuickLoginError] = useState("");
+  const [quickLoginPinSaved, setQuickLoginPinSaved] = useState(false);
   const [descriptionName, setDescriptionName] = useState("");
   const [descriptionError, setDescriptionError] = useState("");
   const [descriptionType, setDescriptionType] = useState<SavedDescriptionType>("expense");
@@ -224,6 +235,115 @@ export default function Settings() {
     }, 350);
   };
 
+  const handleExport = () => {
+    const json = exportBudget();
+    Clipboard.setString(json);
+    if (Platform.OS === "web" && typeof document !== "undefined") {
+      const blob = new Blob([json], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `budget-export-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+    setImportError("");
+    Alert.alert(
+      "Exported",
+      "Budget data copied to clipboard." + (Platform.OS === "web" ? " A download also started." : "")
+    );
+  };
+
+  const handleImport = () => {
+    try {
+      importBudget(importJson);
+      setImportOpen(false);
+      setImportJson("");
+      setImportError("");
+      Alert.alert("Imported", "Budget data imported successfully.");
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : "Import failed.");
+    }
+  };
+
+  const checkQuickLogin = async () => {
+    try {
+      const [hasPin, bioAvailable, bioEnabled] = await Promise.all([
+        hasLocalAuth(),
+        hasBiometricsLocal(),
+        isBiometricEnabledLocal(),
+      ]);
+      return { hasPin, bioAvailable, bioEnabled };
+    } catch {
+      return { hasPin: false, bioAvailable: false, bioEnabled: false };
+    }
+  };
+
+  const openQuickLogin = async () => {
+    const state = await checkQuickLogin();
+    setQuickLoginError("");
+    if (state.hasPin) {
+      setQuickLoginStep("done");
+      setQuickLoginPinSaved(state.bioEnabled);
+    } else {
+      setQuickLoginStep("pin");
+      setQuickLoginPin("");
+      setQuickLoginConfirmPin("");
+      setQuickLoginEnableBiometric(state.bioAvailable);
+    }
+    setQuickLoginOpen(true);
+  };
+
+  const handleQuickLoginPinComplete = () => {
+    const pin = quickLoginPin.trim();
+    if (!/^\d{4}$/.test(pin)) {
+      setQuickLoginError("Enter a 4-digit passcode.");
+      return;
+    }
+    setQuickLoginError("");
+    setQuickLoginConfirmPin("");
+    setQuickLoginStep("confirm");
+  };
+
+  const handleQuickLoginConfirm = async () => {
+    if (quickLoginConfirmPin !== quickLoginPin) {
+      setQuickLoginError("Passcodes didn't match. Try again.");
+      setQuickLoginConfirmPin("");
+      return;
+    }
+    setQuickLoginError("");
+    setQuickLoginStep("biometric");
+  };
+
+  const handleSetupQuickLogin = async () => {
+    try {
+      await setUpLocalAuth(quickLoginPin, quickLoginEnableBiometric);
+      setQuickLoginStep("done");
+      Alert.alert("Quick login set up", "You can now log in with your passcode or biometrics.");
+    } catch (err) {
+      setQuickLoginError(err instanceof Error ? err.message : "Couldn't set up quick login.");
+    }
+  };
+
+  const handleChangePin = async () => {
+    setQuickLoginOpen(false);
+    setQuickLoginStep("pin");
+    setQuickLoginPin("");
+    setQuickLoginConfirmPin("");
+    setQuickLoginError("");
+    setQuickLoginOpen(true);
+  };
+
+  const handleRemoveQuickLogin = async () => {
+    try {
+      await removeLocalAuth();
+      setQuickLoginOpen(false);
+      Alert.alert("Quick login removed", "You will need to sign in with email and password again.");
+    } catch (err) {
+      setQuickLoginError(err instanceof Error ? err.message : "Couldn't remove quick login.");
+    }
+  };
+
   return (
     <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
       <ScrollView
@@ -232,13 +352,13 @@ export default function Settings() {
         automaticallyAdjustKeyboardInsets
         contentContainerStyle={[s.scroll, desktop && s.desktopScroll, {
           paddingHorizontal: SCREEN_INSET,
-          paddingTop: layout.pageTop,
-          paddingBottom: 40,
+          paddingTop: space.xxl,
+          paddingBottom: space.huge,
         }]}
       >
         <PageHeader
           title="Settings"
-          subtitle="Appearance applies instantly. Other changes ask first."
+          subtitle="Manage your account, data, and app preferences."
           style={s.pageHeader}
         />
         <AccountCard />
@@ -246,23 +366,101 @@ export default function Settings() {
           <View style={s.card}>
             <Text style={s.cardTitle}>Guest mode</Text>
             <Text style={s.note}>This guest budget exists only for this session and cannot be saved to an account.</Text>
-            {lock.enabled ? (
-              <Text style={s.note}>Turn off app lock before logging out.</Text>
-            ) : (
-              <Pressable
-                style={s.guestLogout}
-                onPress={() => confirmChange(
-                  "Log out of guest mode?",
-                  "Your temporary guest budget will be deleted when you log out.",
-                  "Log out",
-                  () => { if (!lock.enabled) void signOut(); }
-                )}
-                accessibilityRole="button"
-              >
-                <Ionicons name="log-out-outline" size={19} color={C.ink} />
-                <Text style={s.guestLogoutText}>Log out</Text>
-              </Pressable>
-            )}
+            <Pressable
+              style={s.guestLogout}
+              onPress={() => confirmChange(
+                "Log out of guest mode?",
+                "Your temporary guest budget will be deleted when you log out.",
+                "Log out",
+                () => { void signOut(); }
+              )}
+              accessibilityRole="button"
+            >
+              <Ionicons name="log-out-outline" size={19} color={C.ink} />
+              <Text style={s.guestLogoutText}>Log out</Text>
+            </Pressable>
+          </View>
+        )}
+
+        <View style={s.card}>
+          <Text style={s.cardTitle}>Your data</Text>
+          <Text style={s.note}>
+            {entries.length} {entries.length === 1 ? "entry" : "entries"} {user ? "saved." : "in this session."} {user
+              ? syncStatus === "synced"
+                ? "Your budget is saved to your account."
+                : syncStatus === "syncing"
+                  ? "Saving your budget to your account..."
+                  : syncStatus === "error"
+                    ? "Couldn't save to your account. Check your connection and retry."
+                    : "Your account data is stored in the cloud."
+              : "Guest data is temporary and is not saved."}
+          </Text>
+          {user && syncStatus === "error" && (
+            <Pressable
+              style={s.syncAction}
+              onPress={() => void retrySync()}
+              accessibilityRole="button"
+            >
+              <Ionicons name="refresh-outline" size={18} color={C.accent} />
+              <Text style={s.syncActionText}>Retry cloud save</Text>
+            </Pressable>
+          )}
+          <Pressable
+            style={s.manageRow}
+            onPress={handleExport}
+            accessibilityRole="button"
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={s.cardTitle}>Export data</Text>
+              <Text style={s.note}>Copy budget JSON to clipboard.</Text>
+            </View>
+            <Ionicons name="share-social-outline" size={20} color={C.muted} />
+          </Pressable>
+          <Pressable
+            style={s.manageRow}
+            onPress={() => setImportOpen(true)}
+            accessibilityRole="button"
+          >
+            <View style={{ flex: 1 }}>
+              <Text style={s.cardTitle}>Import data</Text>
+              <Text style={s.note}>Paste budget JSON to replace all data.</Text>
+            </View>
+            <Ionicons name="arrow-down-circle-outline" size={20} color={C.muted} />
+          </Pressable>
+          <Pressable
+            style={s.dangerBtn}
+            onPress={() =>
+              confirmAction(
+                "Delete all budget data",
+                "This removes every entry and recurring schedule. This can't be undone.",
+                "Delete all data",
+                clearAll
+              )
+            }
+          >
+            <Ionicons name="trash-outline" size={18} color={C.expense} />
+            <Text style={s.dangerText}>Delete all budget data</Text>
+          </Pressable>
+        </View>
+
+        {user && (
+          <View style={s.card}>
+            <Text style={s.cardTitle}>Quick login</Text>
+            <Text style={s.note}>
+              Sign in faster with a 4-digit passcode or facial recognition instead of entering your email
+              and password every time.
+            </Text>
+            <Pressable
+              style={s.manageRow}
+              onPress={openQuickLogin}
+              accessibilityRole="button"
+            >
+              <View style={{ flex: 1 }}>
+                <Text style={s.cardTitle}>Set up quick login</Text>
+                <Text style={s.note}>Create a passcode and optional biometric login.</Text>
+              </View>
+              <Ionicons name="finger-print-outline" size={20} color={C.muted} />
+            </Pressable>
           </View>
         )}
 
@@ -287,32 +485,6 @@ export default function Settings() {
           </View>
         </View>
 
-        <Pressable
-          style={s.manageRow}
-          onPress={() => setDescriptionsOpen(true)}
-          accessibilityRole="button"
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={s.cardTitle}>Saved descriptions</Text>
-            <Text style={s.note}>
-            {savedDescriptions.length} saved · Separate suggestions for income and expenses.
-            </Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={C.muted} />
-        </Pressable>
-
-        <Pressable
-          style={s.manageRow}
-          onPress={() => setNavOrderOpen(true)}
-          accessibilityRole="button"
-        >
-          <View style={{ flex: 1 }}>
-            <Text style={s.cardTitle}>Navigation order</Text>
-            <Text style={s.note}>Choose the order of tabs on your device.</Text>
-          </View>
-          <Ionicons name="chevron-forward" size={20} color={C.muted} />
-        </Pressable>
-
         <View style={s.card}>
           <Text style={s.cardTitle}>Currency</Text>
           <Pressable
@@ -332,7 +504,19 @@ export default function Settings() {
           </Pressable>
         </View>
 
-        <SecurityCard />
+        <Pressable
+          style={s.manageRow}
+          onPress={() => setDescriptionsOpen(true)}
+          accessibilityRole="button"
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={s.cardTitle}>Saved descriptions</Text>
+            <Text style={s.note}>
+            {savedDescriptions.length} saved · Separate suggestions for income and expenses.
+            </Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={C.muted} />
+        </Pressable>
 
         <View style={s.card}>
           <View style={s.recurringHeading}>
@@ -401,44 +585,17 @@ export default function Settings() {
           )}
         </View>
 
-        <View style={s.card}>
-          <Text style={s.cardTitle}>Your data</Text>
-          <Text style={s.note}>
-            {entries.length} {entries.length === 1 ? "entry" : "entries"} {user ? "saved." : "in this session."} {user
-              ? syncStatus === "synced"
-                ? "Your budget is saved to your account."
-                : syncStatus === "syncing"
-                  ? "Saving your budget to your account..."
-                  : syncStatus === "error"
-                    ? "Couldn't save to your account. Check your connection and retry."
-                    : "Your account data is stored in the cloud."
-              : "Guest data is temporary and is not saved."}
-          </Text>
-          {user && syncStatus === "error" && (
-            <Pressable
-              style={s.syncAction}
-              onPress={() => void retrySync()}
-              accessibilityRole="button"
-            >
-              <Ionicons name="refresh-outline" size={18} color={C.accent} />
-              <Text style={s.syncActionText}>Retry cloud save</Text>
-            </Pressable>
-          )}
-          <Pressable
-            style={s.dangerBtn}
-            onPress={() =>
-              confirmAction(
-                "Delete all budget data",
-                "This removes every entry and recurring schedule. This can't be undone.",
-                "Delete all data",
-                clearAll
-              )
-            }
-          >
-            <Ionicons name="trash-outline" size={18} color={C.expense} />
-            <Text style={s.dangerText}>Delete all budget data</Text>
-          </Pressable>
-        </View>
+        <Pressable
+          style={s.manageRow}
+          onPress={() => setNavOrderOpen(true)}
+          accessibilityRole="button"
+        >
+          <View style={{ flex: 1 }}>
+            <Text style={s.cardTitle}>Navigation order</Text>
+            <Text style={s.note}>Choose the order of tabs on your device.</Text>
+          </View>
+          <Ionicons name="chevron-forward" size={20} color={C.muted} />
+        </Pressable>
 
         <Pressable
           style={s.manageRow}
@@ -519,6 +676,305 @@ export default function Settings() {
           </Pressable>
         </Pressable>
       </Modal>
+
+      <Modal
+        visible={importOpen}
+        transparent
+        animationType={desktop ? "fade" : "slide"}
+        onRequestClose={() => {
+          setImportOpen(false);
+          setImportJson("");
+          setImportError("");
+        }}
+      >
+        <KeyboardAvoidingView
+          style={{ flex: 1 }}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+        >
+          <Pressable
+            style={[s.backdrop, desktop && s.desktopModalBackdrop]}
+            onPress={() => {
+              setImportOpen(false);
+              setImportJson("");
+              setImportError("");
+            }}
+          >
+            <Pressable style={[s.descriptionSheet, desktop && s.desktopModalSheet]} onPress={() => {}}>
+              <View style={s.grabber} />
+              <View style={s.sheetHead}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.sheetTitle}>Import data</Text>
+                  <Text style={s.descriptionSubtitle}>
+                    Paste a previously exported budget JSON to replace all data.
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => {
+                    setImportOpen(false);
+                    setImportJson("");
+                    setImportError("");
+                  }}
+                  hitSlop={12}
+                  accessibilityLabel="Close import"
+                >
+                  <Ionicons name="close" size={26} color={C.muted} />
+                </Pressable>
+              </View>
+              {importError && (
+                <View style={s.importErrorWrap}>
+                  <Text style={s.importErrorText}>{importError}</Text>
+                </View>
+              )}
+              <TextInput
+                style={s.importInput}
+                value={importJson}
+                onChangeText={setImportJson}
+                placeholder="Paste budget JSON here..."
+                placeholderTextColor={C.muted}
+                keyboardAppearance={isDark ? "dark" : "light"}
+                multiline
+                numberOfLines={8}
+                autoCorrect={false}
+                autoCapitalize="none"
+                spellCheck={false}
+                returnKeyType="done"
+                accessibilityLabel="Import JSON"
+              />
+              <View style={s.descriptionActions}>
+                <Pressable
+                  style={s.descriptionCancel}
+                  onPress={() => {
+                    setImportOpen(false);
+                    setImportJson("");
+                    setImportError("");
+                  }}
+                  accessibilityRole="button"
+                >
+                  <Text style={s.descriptionCancelText}>Cancel</Text>
+                </Pressable>
+                <Pressable
+                  style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                  onPress={handleImport}
+                  accessibilityRole="button"
+                >
+                  <Text style={s.descriptionSaveText}>Import</Text>
+                </Pressable>
+              </View>
+            </Pressable>
+          </Pressable>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {user && (
+        <Modal
+          visible={quickLoginOpen}
+          transparent
+          animationType={desktop ? "fade" : "slide"}
+          onRequestClose={() => setQuickLoginOpen(false)}
+        >
+          <KeyboardAvoidingView
+            style={{ flex: 1 }}
+            behavior={Platform.OS === "ios" ? "padding" : undefined}
+          >
+            <Pressable
+              style={[s.backdrop, desktop && s.desktopModalBackdrop]}
+              onPress={() => setQuickLoginOpen(false)}
+            >
+              <Pressable style={[s.descriptionSheet, desktop && s.desktopModalSheet]} onPress={() => {}}>
+                <View style={s.grabber} />
+                <View style={s.sheetHead}>
+                  <View style={{ flex: 1 }}>
+                    <Text style={s.sheetTitle}>
+                      {quickLoginStep === "done" ? "Quick login" : "Set up quick login"}
+                    </Text>
+                    <Text style={s.descriptionSubtitle}>
+                      {quickLoginStep === "done"
+                        ? "Manage your passcode and biometric login."
+                        : "Create a 4-digit passcode for faster sign-in."}
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() => setQuickLoginOpen(false)}
+                    hitSlop={12}
+                    accessibilityLabel="Close quick login"
+                  >
+                    <Ionicons name="close" size={26} color={C.muted} />
+                  </Pressable>
+                </View>
+                {quickLoginStep === "pin" && (
+                  <View style={s.quickLoginForm}>
+                    <Text style={s.quickLoginLabel}>Create passcode</Text>
+                    <TextInput
+                      style={s.quickLoginInput}
+                      value={quickLoginPin}
+                      onChangeText={setQuickLoginPin}
+                      placeholder="4 digits"
+                      placeholderTextColor={C.muted}
+                      keyboardType="numeric"
+                      maxLength={4}
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                      returnKeyType="done"
+                      accessibilityLabel="Passcode"
+                    />
+                    {!!quickLoginError && (
+                      <View style={s.importErrorWrap}>
+                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      </View>
+                    )}
+                    <View style={s.descriptionActions}>
+                      <Pressable
+                        style={s.descriptionCancel}
+                        onPress={() => setQuickLoginOpen(false)}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.descriptionCancelText}>Cancel</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        onPress={handleQuickLoginPinComplete}
+                        accessibilityRole="button"
+                        disabled={quickLoginPin.length < 4}
+                      >
+                        <Text style={s.descriptionSaveText}>Next</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+                {quickLoginStep === "confirm" && (
+                  <View style={s.quickLoginForm}>
+                    <Text style={s.quickLoginLabel}>Confirm passcode</Text>
+                    <TextInput
+                      style={s.quickLoginInput}
+                      value={quickLoginConfirmPin}
+                      onChangeText={setQuickLoginConfirmPin}
+                      placeholder="4 digits"
+                      placeholderTextColor={C.muted}
+                      keyboardType="numeric"
+                      maxLength={4}
+                      autoCorrect={false}
+                      autoCapitalize="none"
+                      returnKeyType="done"
+                      accessibilityLabel="Confirm passcode"
+                    />
+                    {!!quickLoginError && (
+                      <View style={s.importErrorWrap}>
+                        <Text style={s.importErrorText}>{quickLoginError}</Text>
+                      </View>
+                    )}
+                    <View style={s.descriptionActions}>
+                      <Pressable
+                        style={s.descriptionCancel}
+                        onPress={() => setQuickLoginStep("pin")}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.descriptionCancelText}>Back</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        onPress={handleQuickLoginConfirm}
+                        accessibilityRole="button"
+                        disabled={quickLoginConfirmPin.length < 4}
+                      >
+                        <Text style={s.descriptionSaveText}>Next</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+                {quickLoginStep === "biometric" && (
+                  <View style={s.quickLoginForm}>
+                    <Text style={s.quickLoginLabel}>Add facial recognition?</Text>
+                    <Text style={s.note}>
+                      Use face or fingerprint to confirm your identity instead of entering the passcode.
+                    </Text>
+                    <Pressable
+                      style={s.quickLoginToggle}
+                      onPress={() => setQuickLoginEnableBiometric((v) => !v)}
+                      accessibilityRole="button"
+                      accessibilityState={{ checked: quickLoginEnableBiometric }}
+                    >
+                      <Ionicons
+                        name={quickLoginEnableBiometric ? "checkbox" : "checkbox-outline"}
+                        size={24}
+                        color={quickLoginEnableBiometric ? C.accent : C.muted}
+                      />
+                      <Text style={s.quickLoginToggleText}>
+                        {quickLoginEnableBiometric ? "Enable biometrics" : "Skip biometrics"}
+                      </Text>
+                    </Pressable>
+                    <View style={s.descriptionActions}>
+                      <Pressable
+                        style={s.descriptionCancel}
+                        onPress={() => setQuickLoginStep("confirm")}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.descriptionCancelText}>Back</Text>
+                      </Pressable>
+                      <Pressable
+                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        onPress={handleSetupQuickLogin}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.descriptionSaveText}>
+                          {quickLoginEnableBiometric ? "Set up with biometrics" : "Set up passcode"}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+                {quickLoginStep === "done" && (
+                  <View style={s.quickLoginForm}>
+                    <Text style={s.quickLoginLabel}>Quick login is active</Text>
+                    <Text style={s.note}>
+                      You can sign in with your passcode or biometrics instead of email and password.
+                    </Text>
+                    <Pressable
+                      style={s.manageRow}
+                      onPress={handleChangePin}
+                      accessibilityRole="button"
+                    >
+                      <View style={{ flex: 1 }}>
+                        <Text style={s.cardTitle}>Change passcode</Text>
+                        <Text style={s.note}>Create a new 4-digit passcode.</Text>
+                      </View>
+                      <Ionicons name="create-outline" size={20} color={C.muted} />
+                    </Pressable>
+                    <View style={{ marginTop: space.sm }}>
+                      <Text style={s.note}>
+                        Biometrics: {quickLoginPinSaved ? "enabled" : "disabled"}. Re-run setup to change.
+                      </Text>
+                    </View>
+                    <Pressable
+                      style={s.dangerBtn}
+                      onPress={() => {
+                        setQuickLoginOpen(false);
+                        confirmAction(
+                          "Remove quick login?",
+                          "You will need to sign in with email and password again.",
+                          "Remove",
+                          handleRemoveQuickLogin
+                        );
+                      }}
+                    >
+                      <Ionicons name="trash-outline" size={18} color={C.expense} />
+                      <Text style={s.dangerText}>Remove quick login</Text>
+                    </Pressable>
+                    <View style={s.descriptionActions}>
+                      <Pressable
+                        style={s.descriptionCancel}
+                        onPress={() => setQuickLoginOpen(false)}
+                        accessibilityRole="button"
+                      >
+                        <Text style={s.descriptionCancelText}>Done</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                )}
+              </Pressable>
+            </Pressable>
+          </KeyboardAvoidingView>
+        </Modal>
+      )}
 
       <Modal
         visible={pickerOpen}
@@ -929,13 +1385,13 @@ const makeStyles = (C: Palette) => {
     screen: { flex: 1, backgroundColor: C.bg },
     scroll: { width: "100%" },
     desktopScroll: { maxWidth: layout.contentMaxWidth, alignSelf: "center" },
-    pageHeader: { marginBottom: layout.pageSectionGap },
+    pageHeader: { marginBottom: space.xxl },
     card: {
       backgroundColor: C.card,
       borderRadius: 20,
-      padding: 18,
-      gap: 14,
-      marginBottom: 16,
+      padding: space.lg,
+      gap: space.md,
+      marginBottom: space.lg,
       borderWidth: 1,
       borderColor: C.line,
       ...shadow,
@@ -947,7 +1403,7 @@ const makeStyles = (C: Palette) => {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: 8,
+      gap: space.sm,
       borderRadius: 14,
       backgroundColor: C.highlight,
     },
@@ -955,11 +1411,11 @@ const makeStyles = (C: Palette) => {
     manageRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      gap: space.md,
       backgroundColor: C.card,
       borderRadius: 20,
-      padding: 18,
-      marginBottom: 16,
+      padding: space.lg,
+      marginBottom: space.lg,
       borderWidth: 1,
       borderColor: C.line,
       ...shadow,
@@ -996,7 +1452,7 @@ const makeStyles = (C: Palette) => {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      gap: 12,
+      gap: space.md,
     },
     addSchedule: {
       minHeight: 40,
@@ -1037,14 +1493,14 @@ const makeStyles = (C: Palette) => {
       borderTopRightRadius: 24,
       borderTopWidth: 1,
       borderColor: C.line,
-      paddingHorizontal: 20,
-      paddingBottom: 20,
+      paddingHorizontal: space.xl,
+      paddingBottom: space.xl,
     },
     entryChoice: {
       minHeight: 60,
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
+      gap: space.md,
       borderTopWidth: 1,
       borderTopColor: C.line,
     },
@@ -1053,8 +1509,8 @@ const makeStyles = (C: Palette) => {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: 8,
-      marginTop: 8,
+      gap: space.sm,
+      marginTop: space.sm,
       borderTopWidth: 1,
       borderTopColor: C.line,
     },
@@ -1075,8 +1531,8 @@ const makeStyles = (C: Palette) => {
       flexDirection: "row",
       backgroundColor: C.bg,
       borderRadius: 14,
-      padding: 4,
-      gap: 4,
+      padding: space.xs,
+      gap: space.xs,
       borderWidth: 1,
       borderColor: C.line,
     },
@@ -1085,8 +1541,8 @@ const makeStyles = (C: Palette) => {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: 6,
-      paddingVertical: 12,
+      gap: space.sm,
+      paddingVertical: space.md,
       borderRadius: 10,
     },
     segBtnActive: { backgroundColor: C.ink },
@@ -1105,20 +1561,20 @@ const makeStyles = (C: Palette) => {
     currencyRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
-      paddingVertical: 14,
-      paddingHorizontal: 20,
+      gap: space.md,
+      paddingVertical: space.md,
+      paddingHorizontal: space.xl,
       borderTopWidth: 1,
       borderTopColor: C.line,
     },
     flag: { fontSize: 28 },
     currencyName: { fontSize: 17, fontWeight: "600", color: C.ink },
-    currencySub: { fontSize: 13, color: C.muted, marginTop: 2 },
+    currencySub: { fontSize: 13, color: C.muted, marginTop: space.xs },
     symbol: { fontSize: 19, fontWeight: "700", color: C.ink, minWidth: 34, textAlign: "right" },
     dangerBtn: {
       flexDirection: "row",
-      gap: 8,
-      paddingVertical: 14,
+      gap: space.sm,
+      paddingVertical: space.md,
       borderRadius: 14,
       borderWidth: 1,
       borderColor: C.expense,
@@ -1127,7 +1583,7 @@ const makeStyles = (C: Palette) => {
     },
     dangerText: { color: C.expense, fontWeight: "700", fontSize: 16 },
     backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },
-    desktopModalBackdrop: { justifyContent: "center", alignItems: "center", padding: 24 },
+    desktopModalBackdrop: { justifyContent: "center", alignItems: "center", padding: space.xxl },
     desktopModalSheet: {
       width: "100%",
       maxWidth: layout.dialogMaxWidth,
@@ -1142,7 +1598,7 @@ const makeStyles = (C: Palette) => {
       borderTopRightRadius: 24,
       borderTopWidth: 1,
       borderColor: C.line,
-      paddingBottom: 20,
+      paddingBottom: space.xl,
     },
     descriptionSheet: {
       height: "72%",
@@ -1151,26 +1607,26 @@ const makeStyles = (C: Palette) => {
       borderTopRightRadius: 24,
       borderTopWidth: 1,
       borderColor: C.line,
-      paddingBottom: 20,
+      paddingBottom: space.xl,
     },
-    descriptionSubtitle: { marginTop: 3, fontSize: 13, color: C.muted },
+    descriptionSubtitle: { marginTop: space.xs, fontSize: 13, color: C.muted },
     descriptionAdd: {
       minHeight: 44,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "center",
-      gap: 8,
-      marginHorizontal: 20,
-      marginBottom: 12,
+      gap: space.sm,
+      marginHorizontal: space.xl,
+      marginBottom: space.md,
       borderRadius: 12,
       backgroundColor: C.accent,
     },
     descriptionAddText: { color: C.onAccent, fontSize: 14, fontWeight: "700" },
     descriptionEditor: {
-      gap: 10,
-      marginHorizontal: 20,
-      marginBottom: 12,
-      padding: 14,
+      gap: space.sm,
+      marginHorizontal: space.xl,
+      marginBottom: space.md,
+      padding: space.md,
       borderWidth: 1,
       borderColor: C.line,
       borderRadius: 14,
@@ -1188,7 +1644,24 @@ const makeStyles = (C: Palette) => {
       fontSize: 15,
     },
     descriptionError: { color: C.expense, fontSize: 13 },
-    descriptionActions: { flexDirection: "row", justifyContent: "flex-end", gap: 8 },
+    importErrorWrap: { marginHorizontal: space.xl, marginBottom: space.sm },
+    importErrorText: { color: C.expense, fontSize: 13, marginBottom: space.sm },
+    importInput: {
+      flex: 1,
+      minHeight: 200,
+      marginHorizontal: space.xl,
+      marginBottom: space.md,
+      padding: space.md,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: C.line,
+      color: C.ink,
+      backgroundColor: C.card,
+      fontSize: 13,
+      fontVariant: ["tabular-nums"],
+      textAlignVertical: "top",
+    },
+    descriptionActions: { flexDirection: "row", justifyContent: "flex-end", gap: space.sm },
     descriptionCancel: { minHeight: 40, justifyContent: "center", paddingHorizontal: 14 },
     descriptionCancelText: { color: C.muted, fontWeight: "600" },
     descriptionSave: {
@@ -1199,16 +1672,44 @@ const makeStyles = (C: Palette) => {
       backgroundColor: C.accent,
     },
     descriptionSaveText: { color: C.onAccent, fontWeight: "700" },
-    descriptionList: { paddingHorizontal: 20 },
-    descriptionEmpty: { paddingVertical: 18, color: C.muted, fontSize: 14, textAlign: "center" },
+    descriptionList: { paddingHorizontal: space.xl },
+    descriptionEmpty: { paddingVertical: space.lg, color: C.muted, fontSize: 14, textAlign: "center" },
     descriptionRow: {
       minHeight: 56,
       flexDirection: "row",
       alignItems: "center",
-      gap: 8,
+      gap: space.sm,
       borderTopWidth: StyleSheet.hairlineWidth,
       borderTopColor: C.line,
     },
+    quickLoginForm: {
+      gap: space.md,
+    },
+    quickLoginLabel: { fontSize: 17, fontWeight: "700", color: C.ink, marginBottom: space.sm },
+    quickLoginInput: {
+      flex: 1,
+      minHeight: 48,
+      paddingHorizontal: space.md,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: C.line,
+      color: C.ink,
+      backgroundColor: C.card,
+      fontSize: 17,
+      textAlign: "center",
+      fontVariant: ["tabular-nums"],
+    },
+    quickLoginToggle: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.sm,
+      padding: space.sm,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: C.line,
+      backgroundColor: C.bg,
+    },
+    quickLoginToggleText: { fontSize: 15, fontWeight: "600", color: C.ink },
     descriptionName: { flex: 1, fontSize: 15, fontWeight: "500", color: C.ink },
     descriptionIcon: { width: 40, height: 44, alignItems: "center", justifyContent: "center" },
     grabber: {
@@ -1232,18 +1733,18 @@ const makeStyles = (C: Palette) => {
     search: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 10,
+      gap: space.sm,
       backgroundColor: C.bg,
       borderWidth: 1,
       borderColor: C.line,
       borderRadius: 14,
-      marginHorizontal: 20,
-      marginBottom: 12,
-      paddingHorizontal: 14,
+      marginHorizontal: space.xl,
+      marginBottom: space.md,
+      paddingHorizontal: space.md,
       height: 48,
     },
     searchInput: { flex: 1, fontSize: 17, color: C.ink, height: 48 },
-    emptyWrap: { alignItems: "center", gap: 10, paddingVertical: 40, paddingHorizontal: 20 },
+    emptyWrap: { alignItems: "center", gap: space.md, paddingVertical: space.xl, paddingHorizontal: space.xl },
     emptyText: { fontSize: 15, color: C.muted, textAlign: "center" },
   });
 };

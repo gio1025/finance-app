@@ -6,13 +6,13 @@ import { entryLabel, useBudget } from "./budget";
 export default function UndoBar() {
   const { undo, undoDelete, tagMap, colors: C } = useBudget();
   const insets = useSafeAreaInsets();
-  const anim = useRef(new Animated.Value(0)).current;
+  const anim = useRef(new Animated.Value(0));
 
   useEffect(() => {
     if (undo) {
-      Animated.timing(anim, { toValue: 1, duration: 180, useNativeDriver: true }).start();
+      Animated.timing(anim.current, { toValue: 1, duration: 180, useNativeDriver: true }).start();
     } else {
-      anim.setValue(0);
+      anim.current.setValue(0);
     }
   }, [undo, anim]);
 
@@ -24,9 +24,11 @@ export default function UndoBar() {
         s.wrap,
         {
           bottom: insets.bottom + 66,
-          opacity: anim,
+          // eslint-disable-next-line react-hooks/refs
+          opacity: anim.current,
           transform: [
-            { translateY: anim.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) },
+            // eslint-disable-next-line react-hooks/refs
+            { translateY: anim.current.interpolate({ inputRange: [0, 1], outputRange: [16, 0] }) },
           ],
         },
       ]}

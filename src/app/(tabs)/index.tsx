@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import EntryRow from "../../lib/EntryRow";
 import { BrandLockup } from "../../lib/Brand";
 import { Palette, entryDate, toDateStr, useBudget } from "../../lib/budget";
-import { layout, SCREEN_INSET, type } from "../../lib/theme";
+import { layout, SCREEN_INSET, space, type } from "../../lib/theme";
 import {
   DayHeader,
   EmptyState,
@@ -195,7 +195,7 @@ export default function Home() {
                 </Text>
               <Text style={s.metaText}> {periodLabel.toLowerCase()}</Text>
               </Text>
-              <View style={{ marginTop: 20 }}>
+              <View style={{ marginTop: space.xxl }}>
                 <PrimaryButton label="Add transaction" onPress={goAdd} />
               </View>
             </View>
@@ -236,7 +236,7 @@ export default function Home() {
                 <MoneyText value={period.expense} />
               </View>
               {period.income > 0 && (
-                <View style={{ gap: 8 }}>
+                <View style={{ gap: space.sm }}>
                   <ProgressTrack value={spentShare} />
                   <Text style={s.metaText}>{Math.round(spentShare * 100)}% of income spent</Text>
                 </View>
@@ -284,39 +284,39 @@ export default function Home() {
 const makeStyles = (C: Palette) =>
   StyleSheet.create({
     screen: { flex: 1, backgroundColor: C.canvas },
-    scroll: { paddingHorizontal: SCREEN_INSET, paddingTop: 16, paddingBottom: 40, width: "100%" },
+    scroll: { paddingHorizontal: SCREEN_INSET, paddingTop: space.lg, paddingBottom: space.huge, width: "100%" },
     desktopScroll: {
       maxWidth: layout.contentMaxWidth,
       alignSelf: "center",
-      paddingTop: layout.pageTop,
+      paddingTop: space.xxl,
     },
     brandHeader: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 14,
-      marginBottom: 18,
+      gap: space.md,
+      marginBottom: space.xl,
     },
     brandRule: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: C.hairline },
-    pageHeader: { marginTop: 0, marginBottom: layout.pageSectionGap },
-    hero: { paddingTop: 28, paddingBottom: 28 },
-    columns: { gap: 24 },
+    pageHeader: { marginTop: 0, marginBottom: space.xxl },
+    hero: { paddingTop: space.xxl, paddingBottom: space.xxl },
+    columns: { gap: space.xxl },
     desktopColumns: { flexDirection: "row", alignItems: "flex-start" },
-    mainColumn: { gap: 16 },
+    mainColumn: { gap: space.lg },
     desktopColumn: { flex: 1, minWidth: 0 },
     desktopPanel: {
       backgroundColor: C.surface,
       borderRadius: 20,
       borderWidth: 1,
       borderColor: C.hairline,
-      paddingHorizontal: 24,
+      paddingHorizontal: space.xxl,
     },
     activityPanel: {},
-    heroLabel: { ...type.meta, color: C.textSecondary, marginBottom: 4 },
-    deltaLine: { ...type.body, marginTop: 6 },
+    heroLabel: { ...type.meta, color: C.textSecondary, marginBottom: space.xs },
+    deltaLine: { ...type.body, marginTop: space.sm },
     metaText: { ...type.meta, color: C.textSecondary },
-    block: { paddingVertical: 24, gap: 16 },
-    presets: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    block: { paddingVertical: space.xxl, gap: space.lg },
+    presets: { flexDirection: "row", flexWrap: "wrap", gap: space.sm },
     line: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
     lineLabel: { ...type.body, color: C.textSecondary },
-    dayGap: { paddingTop: 12, paddingBottom: 4 },
+    dayGap: { paddingTop: space.md, paddingBottom: space.xs },
   });

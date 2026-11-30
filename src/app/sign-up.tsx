@@ -3,14 +3,13 @@ import { useMemo, useRef, useState } from "react";
 import type { ElementRef } from "react";
 import { Pressable, StyleSheet, Text, TextInput, View } from "react-native";
 import { useAuth } from "../lib/auth/AuthContext";
-import { SocialProvider, authErrorMessage } from "../lib/auth/types";
+import { authErrorMessage } from "../lib/auth/types";
 import {
     AuthScreen,
     ErrorBanner,
     Field,
     PasswordStrength,
     PrimaryButton,
-    SocialButtons,
 } from "../lib/auth/ui";
 import {
     validateConfirm,
@@ -25,7 +24,7 @@ type Key = "name" | "email" | "password" | "confirm";
 export default function SignUp() {
   const router = useRouter();
   const { colors: C } = useBudget();
-  const { signUp, signInWithProvider } = useAuth();
+  const { signUp } = useAuth();
   const s = useMemo(() => makeStyles(C), [C]);
 
   const [name, setName] = useState("");
@@ -64,17 +63,6 @@ export default function SignUp() {
     try {
       const signedIn = await signUp({ name, email, password });
       setConfirmationRequired(!signedIn);
-    } catch (e) {
-      setFormError(authErrorMessage(e));
-      setLoading(false);
-    }
-  };
-
-  const social = async (provider: SocialProvider) => {
-    clear();
-    setLoading(true);
-    try {
-      await signInWithProvider(provider, true);
     } catch (e) {
       setFormError(authErrorMessage(e));
       setLoading(false);
@@ -190,8 +178,6 @@ export default function SignUp() {
       />
 
       <PrimaryButton label="Create account" onPress={submit} loading={loading} />
-
-      <SocialButtons onPress={social} disabled={loading} />
 
       <View style={s.switchRow}>
         <Text style={s.muted}>Already have an account?</Text>

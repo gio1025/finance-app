@@ -3,15 +3,16 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ElementRef } from "react";
 import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
 import { useAuth } from "../lib/auth/AuthContext";
-import { SocialProvider, authErrorCode, authErrorMessage } from "../lib/auth/types";
-import { AuthScreen, ErrorBanner, Field, PrimaryButton, SocialButtons } from "../lib/auth/ui";
+import { authErrorCode, authErrorMessage } from "../lib/auth/types";
+import { AuthScreen, ErrorBanner, Field, PrimaryButton } from "../lib/auth/ui";
 import { validateEmail, validateLoginPassword } from "../lib/auth/validation";
 import { Palette, useBudget } from "../lib/budget";
+import { supabase } from "../lib/supabase";
 
 export default function Login() {
   const router = useRouter();
   const { colors: C } = useBudget();
-  const { signIn, signInWithProvider, rememberedEmail, continueAsGuest, status } = useAuth();
+  const { signIn, rememberedEmail, continueAsGuest, status } = useAuth();
   const s = useMemo(() => makeStyles(C), [C]);
 
   // Controlled inputs
@@ -24,6 +25,20 @@ export default function Login() {
   const [formError, setFormError] = useState("");
   const passwordRef = useRef<ElementRef<typeof TextInput>>(null);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
+  const [resendStatus, setResendStatus] = useState("");
+
+  const resendConfirmation = async () => {
+    if (!email) return;
+    if (!supabase) return;
+    setResendStatus("");
+    try {
+      const { error: e } = await supabase.auth.resend({ type: "signup", email });
+      if (e) throw e;
+      setResendStatus("A new confirmation email has been sent.");
+    } catch (e: any) {
+      setResendStatus(e?.message ?? "Could not resend confirmation email.");
+    }
+  };
   const [enteringGuestMode, setEnteringGuestMode] = useState(false);
 
   useEffect(() => {
@@ -54,17 +69,6 @@ export default function Login() {
     }
   };
 
-  const social = async (provider: SocialProvider) => {
-    setFormError("");
-    setLoading(true);
-    try {
-      await signInWithProvider(provider, remember);
-      router.replace("/");
-    } catch (e) {
-      setFormError(authErrorMessage(e));
-      setLoading(false);
-    }
-  };
 
   return (
     <AuthScreen title="Welcome back" subtitle="Log in to sync your budget, or continue without an account.">
@@ -108,10 +112,16 @@ export default function Login() {
       />
 
       {needsConfirmation && (
-        <Text style={s.helpText}>
-          Open the latest confirmation email before logging in. If the account is already
-          confirmed, try logging in again or use Forgot password to reset your password.
-        </Text>
+        <>
+          <Text style={s.helpText}>
+            Open the latest confirmation email before logging in. If the account is already
+            confirmed, try logging in again or use Forgot password to reset your password.
+          </Text>
+          <Pressable onPress={resendConfirmation} hitSlop={10} accessibilityRole="button">
+            <Text style={s.link}>Resend confirmation email</Text>
+          </Pressable>
+          {!!resendStatus && <Text style={s.helpText}>{resendStatus}</Text>}
+        </>
       )}
 
       <View style={s.optionsRow}>
@@ -131,8 +141,6 @@ export default function Login() {
       </View>
 
       <PrimaryButton label="Log in" onPress={submit} loading={loading} />
-
-      <SocialButtons onPress={social} disabled={loading} />
 
       <View style={s.guestSection}>
         <Pressable

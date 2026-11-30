@@ -10,6 +10,15 @@ import {
     useState,
 } from "react";
 import { supabaseAuthService } from "./supabaseAuthService";
+import {
+  authenticateWithBiometrics,
+  hasBiometrics,
+  isBiometricEnabled,
+  isPinSet,
+  removeLocalAuth,
+  setUpLocalAuth,
+  verifyPin,
+} from "./localAuthService";
 import { AuthService, AuthUser, Session, SignUpInput, SocialProvider } from "./types";
 
 const service: AuthService = supabaseAuthService;
@@ -30,6 +39,14 @@ type AuthValue = {
   sendPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  /* Local quick-login (PIN / biometrics) */
+  hasLocalAuth: () => Promise<boolean>;
+  isBiometricEnabledLocal: () => Promise<boolean>;
+  hasBiometricsLocal: () => Promise<boolean>;
+  setUpLocalAuth: (pin: string, enableBiometrics: boolean) => Promise<void>;
+  signInWithPin: (pin: string) => Promise<void>;
+  signInWithBiometrics: () => Promise<void>;
+  removeLocalAuth: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthValue | null>(null);
@@ -169,6 +186,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("signedOut");
   }, [session]);
 
+  const hasLocalAuth = useCallback(async () => isPinSet(), []);
+  const isBiometricEnabledLocal = useCallback(async () => isBiometricEnabled(), []);
+  const hasBiometricsLocal = useCallback(async () => hasBiometrics(), []);
+  const setUpLocalAuthCallback = useCallback(async (pin: string, enableBiometrics: boolean) => {
+    await setUpLocalAuth({ pin, enableBiometrics });
+  }, []);
+  const signInWithPin = useCallback(async (pin: string) => {
+    const result = await verifyPin(pin);
+    if (!result.ok) throw new Error(result.error ?? "invalid-pin");
+  }, []);
+  const signInWithBiometrics = useCallback(async () => {
+    const result = await authenticateWithBiometrics("Unlock your budget");
+    if (!result.success) throw new Error(result.error ?? "biometric-failed");
+  }, []);
+  const removeLocalAuthCallback = useCallback(async () => {
+    await removeLocalAuth();
+  }, []);
+
   const value = useMemo<AuthValue>(
     () => ({
       status,
@@ -181,6 +216,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sendPasswordReset,
       updatePassword,
       signOut,
+      hasLocalAuth,
+      isBiometricEnabledLocal,
+      hasBiometricsLocal,
+      setUpLocalAuth: setUpLocalAuthCallback,
+      signInWithPin,
+      signInWithBiometrics,
+      removeLocalAuth: removeLocalAuthCallback,
     }),
     [
       status,
@@ -193,6 +235,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       sendPasswordReset,
       updatePassword,
       signOut,
+      hasLocalAuth,
+      isBiometricEnabledLocal,
+      hasBiometricsLocal,
+      setUpLocalAuthCallback,
+      signInWithPin,
+      signInWithBiometrics,
+      removeLocalAuthCallback,
     ]
   );
 

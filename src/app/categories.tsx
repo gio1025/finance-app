@@ -22,7 +22,7 @@ import {
   confirmChange,
   useBudget,
 } from "../lib/budget";
-import { layout, SCREEN_INSET } from "../lib/theme";
+import { layout, SCREEN_INSET, space } from "../lib/theme";
 import { PageHeader } from "../lib/ui";
 
 type Draft = { id: string | null; name: string; kind: Tag["kind"]; color: string };
@@ -190,9 +190,9 @@ export default function Categories() {
           automaticallyAdjustKeyboardInsets
           contentContainerStyle={[s.desktopContent, {
             paddingHorizontal: SCREEN_INSET,
-            paddingTop: 24,
-            paddingBottom: 40,
-            gap: 16,
+            paddingTop: space.xxl,
+            paddingBottom: space.huge,
+            gap: space.lg,
           }]}
         >
           {draft && (
@@ -364,8 +364,8 @@ const makeStyles = (C: Palette) =>
     desktopContent: { width: "100%", maxWidth: layout.contentMaxWidth, alignSelf: "center" },
     top: {
       paddingHorizontal: SCREEN_INSET,
-      paddingTop: layout.pageTop,
-      paddingBottom: 12,
+      paddingTop: space.xxl,
+      paddingBottom: space.md,
     },
     pageHeader: { alignItems: "flex-start" },
     doneButton: {

@@ -1,9 +1,33 @@
 import { ScrollViewStyleReset, useServerDocumentContext } from "expo-router/html";
 import type { PropsWithChildren } from "react";
+import { useEffect } from "react";
 
 export default function Root({ children }: PropsWithChildren) {
   const { headNodes, bodyNodes, htmlAttributes, bodyAttributes } =
     useServerDocumentContext();
+
+  // The icon-font @font-face is injected by Expo SSR into
+  // <style id="expo-generated-fonts">. Default font-display is "auto", which
+  // makes browsers show blank boxes (invisible text) during the font load
+  // block period. Force "swap" so icons render immediately and swap in once
+  // the font is ready.
+  useEffect(() => {
+    try {
+      const styleEl = document.getElementById("expo-generated-fonts") as HTMLStyleElement | null;
+      if (styleEl?.sheet) {
+        const rules = styleEl.sheet.cssRules;
+        for (let i = 0; i < rules.length; i++) {
+          const rule = rules[i] as { style?: { fontFamily?: string; fontDisplay?: string } };
+          if (
+            rule.style?.fontFamily?.replace(/"/g, "") === "ionicons" &&
+            rule.style.fontDisplay !== "swap"
+          ) {
+            rule.style.fontDisplay = "swap";
+          }
+        }
+      }
+    } catch {}
+  }, []);
 
   return (
     <html lang="en" {...htmlAttributes}>

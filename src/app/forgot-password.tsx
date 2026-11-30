@@ -48,7 +48,7 @@ export default function ForgotPassword() {
             <Ionicons name="mail-outline" size={28} color={C.income} />
           </View>
           <Text style={s.sentText}>
-            If an account exists for <Text style={s.bold}>{email.trim()}</Text>, we've sent a link to
+            If an account exists for <Text style={s.bold}>{email.trim()}</Text>, we&apos;ve sent a link to
             reset your password. It can take a few minutes to arrive.
           </Text>
         </View>

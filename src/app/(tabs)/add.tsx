@@ -4,7 +4,7 @@ import { ScrollView, StyleSheet } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import EntryForm from "../../lib/EntryForm";
 import { useBudget } from "../../lib/budget";
-import { layout, SCREEN_INSET } from "../../lib/theme";
+import { layout, SCREEN_INSET, space } from "../../lib/theme";
 import { PageHeader } from "../../lib/ui";
 
 export default function AddTransaction() {
@@ -59,8 +59,8 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       maxWidth: layout.formMaxWidth,
       alignSelf: "center",
       paddingHorizontal: SCREEN_INSET,
-      paddingTop: layout.pageTop,
-      paddingBottom: 48,
+      paddingTop: space.xxl,
+      paddingBottom: space.xxl,
     },
-    pageHeader: { marginBottom: layout.pageSectionGap },
+    pageHeader: { marginBottom: space.xxl },
   });

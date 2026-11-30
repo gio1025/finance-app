@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   Modal,
   Pressable,
@@ -40,7 +40,7 @@ const DATE_PRESET_LABELS: Record<Exclude<DatePreset, "all" | "custom">, string> 
   lastMonth: "Last month",
 };
 
-export default function ActivityFilters({
+function ActivityFilters({
   fromDate,
   toDate,
   datePreset,
@@ -380,3 +380,5 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
     optionText: { fontSize: 15, color: C.textPrimary },
     optionSelected: { fontWeight: "700", color: C.accent },
   });
+
+export default memo(ActivityFilters);

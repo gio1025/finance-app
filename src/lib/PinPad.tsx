@@ -37,16 +37,16 @@ export default function PinPad({
   const { colors: C } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
   const [pin, setPin] = useState("");
-  const shake = useRef(new Animated.Value(0)).current;
+  const shake = useRef(new Animated.Value(0));
 
   // Little shake when something is wrong
   useEffect(() => {
     if (!error) return;
     Animated.sequence([
-      Animated.timing(shake, { toValue: 10, duration: 60, useNativeDriver: true }),
-      Animated.timing(shake, { toValue: -10, duration: 60, useNativeDriver: true }),
-      Animated.timing(shake, { toValue: 6, duration: 60, useNativeDriver: true }),
-      Animated.timing(shake, { toValue: 0, duration: 60, useNativeDriver: true }),
+      Animated.timing(shake.current, { toValue: 10, duration: 60, useNativeDriver: true }),
+      Animated.timing(shake.current, { toValue: -10, duration: 60, useNativeDriver: true }),
+      Animated.timing(shake.current, { toValue: 6, duration: 60, useNativeDriver: true }),
+      Animated.timing(shake.current, { toValue: 0, duration: 60, useNativeDriver: true }),
     ]).start();
   }, [error, shake]);
 
@@ -69,7 +69,9 @@ export default function PinPad({
       <Text style={s.title}>{title}</Text>
       {!!subtitle && <Text style={s.subtitle}>{subtitle}</Text>}
 
-      <Animated.View style={[s.dots, { transform: [{ translateX: shake }] }]}>
+      <Animated.View
+        // eslint-disable-next-line react-hooks/refs
+        style={[s.dots, { transform: [{ translateX: shake.current }] }]}>
         {Array.from({ length: pinLength }, (_, i) => (
           <View key={i} style={[s.dot, i < pin.length && s.dotFilled]} />
         ))}

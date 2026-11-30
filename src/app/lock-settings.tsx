@@ -8,8 +8,10 @@ import {
   useLock,
   PinLength,
   LockAfterMs,
+  AutoLogoutMs,
   BiometricSecurity,
   LOCK_AFTER_OPTIONS,
+  AUTO_LOGOUT_OPTIONS,
 } from "../lib/lock";
 import { layout } from "../lib/theme";
 
@@ -24,8 +26,10 @@ export default function LockSettingsScreen() {
 
   const close = () => (router.canGoBack() ? router.back() : router.replace("/"));
 
-  const labelFor = (ms: LockAfterMs) =>
-    LOCK_AFTER_OPTIONS.find((o) => o.value === ms)?.label ?? "Unknown";
+  const labelFor = (ms: number) =>
+    LOCK_AFTER_OPTIONS.find((o) => o.value === ms)?.label ??
+    AUTO_LOGOUT_OPTIONS.find((o) => o.value === ms)?.label ??
+    "Unknown";
 
   const bioLabel = (level: BiometricSecurity) =>
     level === "strong" ? "Maximum" : "Convenience";
@@ -52,6 +56,17 @@ export default function LockSettingsScreen() {
     notify(
       "Biometric security updated",
       `${bioLabel(level)} biometric authentication.`
+    );
+  };
+
+  const setAutoLogout = async (ms: AutoLogoutMs) => {
+    await lock.setAutoLogoutAfterMs(ms);
+    await lock.setAutoLogoutEnabled(ms > 0);
+    notify(
+      "Auto-logout updated",
+      ms === 0
+        ? "Auto-logout disabled."
+        : `Signs out after ${labelFor(ms).toLowerCase()} of inactivity.`
     );
   };
 
@@ -122,6 +137,24 @@ export default function LockSettingsScreen() {
                 : "Works with any enrolled biometric."}
             </Text>
             {lock.biometricSecurityLevel === level && (
+              <Ionicons name="checkmark" size={20} color={C.income} />
+            )}
+          </Pressable>
+        ))}
+      </View>
+
+      <View style={s.section}>
+        <Text style={s.sectionTitle}>Auto-logout after inactivity</Text>
+        {AUTO_LOGOUT_OPTIONS.map((option) => (
+          <Pressable
+            key={option.value}
+            style={[s.row, lock.autoLogoutAfterMs === option.value && s.rowSelected]}
+            onPress={() => void setAutoLogout(option.value)}
+            accessibilityRole="button"
+            accessibilityState={{ selected: lock.autoLogoutAfterMs === option.value }}
+          >
+            <Text style={s.rowLabel}>{option.label}</Text>
+            {lock.autoLogoutAfterMs === option.value && (
               <Ionicons name="checkmark" size={20} color={C.income} />
             )}
           </Pressable>

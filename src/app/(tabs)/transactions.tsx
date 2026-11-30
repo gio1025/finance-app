@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -18,7 +18,7 @@ import RecurringEntrySheet from "../../lib/RecurringEntrySheet";
 import ActivityFilters from "../../lib/ActivityFilters";
 import type { DatePreset } from "../../lib/ActivityFilters";
 import { Entry, Palette, entryDate, toDateStr, useBudget } from "../../lib/budget";
-import { layout, SCREEN_INSET } from "../../lib/theme";
+import { layout, SCREEN_INSET, space } from "../../lib/theme";
 import {
   EmptyState,
   PageHeader,
@@ -28,6 +28,43 @@ import {
 } from "../../lib/ui";
 
 type Section = { key: string; title: string; data: Entry[]; net: number; count: number };
+
+const keyExtractor = (e: Entry) => e.id;
+
+type DaySectionHeaderProps = {
+  title: string;
+  count: number;
+  net: number;
+  money: (n: number) => string;
+  spoken: (n: number) => string;
+  s: ReturnType<typeof makeStyles>;
+};
+
+const DaySectionHeader = memo(function DaySectionHeader({
+  title,
+  count,
+  net,
+  money,
+  spoken,
+  s,
+}: DaySectionHeaderProps) {
+  return (
+    <View style={s.dayWrap}>
+      <Text style={s.dayLabel} accessibilityRole="header" numberOfLines={1}>
+        {title} ({count} {count === 1 ? "transaction" : "transactions"})
+      </Text>
+      <Text
+        style={s.dayTotal}
+        accessibilityLabel={`Net ${net >= 0 ? "plus" : "minus"} ${spoken(Math.abs(net))}`}
+        numberOfLines={1}
+        ellipsizeMode="tail"
+      >
+        {net >= 0 ? "+" : "−"}
+        {money(Math.abs(net))}
+      </Text>
+    </View>
+  );
+});
 
 export default function Transactions() {
   const {
@@ -74,27 +111,24 @@ export default function Transactions() {
   const invalidDateRange =
     datePreset === "custom" && !!dateRange.from && !!dateRange.to && dateRange.from > dateRange.to;
 
-  const filteredEntries = useMemo(
-    () =>
-      invalidDateRange
-        ? []
-        : sorted.filter((entry) => {
-            const date = entryDate(entry);
-            return (
-              (!dateRange.from || date >= dateRange.from) &&
-              (!dateRange.to || date <= dateRange.to) &&
-              (typeFilter === "all" || entry.type === typeFilter) &&
-              (!description.trim() ||
-                entry.title.toLocaleLowerCase().includes(description.trim().toLocaleLowerCase()) ||
-                (entry.tagId
-                  ? (tagMap.get(entry.tagId)?.name ?? "")
-                      .toLocaleLowerCase()
-                      .includes(description.trim().toLocaleLowerCase())
-                  : false))
-            );
-          }),
-    [sorted, invalidDateRange, dateRange, typeFilter, description, tagMap]
-  );
+  const filteredEntries = useMemo(() => {
+    if (invalidDateRange) return [];
+    const query = description.trim().toLocaleLowerCase();
+    return sorted.filter((entry) => {
+      const date = entryDate(entry);
+      if (dateRange.from && date < dateRange.from) return false;
+      if (dateRange.to && date > dateRange.to) return false;
+      if (typeFilter !== "all" && entry.type !== typeFilter) return false;
+      if (!query) return true;
+      if (entry.title.toLocaleLowerCase().includes(query)) return true;
+      if (entry.tagId) {
+        const tagName = tagMap.get(entry.tagId)?.name;
+        if (tagName && tagName.toLocaleLowerCase().includes(query)) return true;
+      }
+      return false;
+    });
+  }, [sorted, invalidDateRange, dateRange, typeFilter, description, tagMap]);
+
   const sections = useMemo(
     () =>
       groupByDay(filteredEntries).map((section) => ({
@@ -109,6 +143,14 @@ export default function Transactions() {
   );
 
   const count = filteredEntries.length;
+  const total = useMemo(
+    () =>
+      filteredEntries.reduce(
+        (sum, entry) => sum + (entry.type === "income" ? entry.amount : -entry.amount),
+        0
+      ),
+    [filteredEntries]
+  );
   const recurringById = useMemo(
     () => new Map(recurringRules.map((rule) => [rule.id, rule])),
     [recurringRules]
@@ -136,48 +178,111 @@ export default function Transactions() {
     [C, money, spoken, tagMap, recurringById, s]
   );
 
-  const clearFilters = () => {
+  const renderSectionHeader = useCallback(
+    ({ section }: { section: Section }) => (
+      <DaySectionHeader
+        title={section.title}
+        count={section.count}
+        net={section.net}
+        money={money}
+        spoken={spoken}
+        s={s}
+      />
+    ),
+    [money, spoken, s]
+  );
+
+  const clearFilters = useCallback(() => {
     setFromDate("");
     setToDate("");
     setDatePreset("all");
     setTypeFilter("all");
     setDescription("");
-  };
-  const header = (
-    <View style={s.header}>
-      <PageHeader
-        title="Activity"
-        subtitle="Review and filter your transactions."
-        style={s.pageHeader}
-        action={
-          <Pressable
-            style={s.addButton}
-            onPress={() => router.push("/add")}
-            accessibilityRole="button"
-          >
-            <Ionicons name="add" size={18} color={C.onAccent} />
-            <Text style={s.addButtonText}>Add</Text>
-          </Pressable>
-        }
-      />
-      <View style={s.sectionHead}>
-        <SectionHeader title="All activity" meta={`${count} ${count === 1 ? "entry" : "entries"}`} />
+  }, []);
+
+  const header = useMemo(
+    () => (
+      <View style={s.header}>
+        <PageHeader
+          title="Activity"
+          subtitle="Review and filter your transactions."
+          style={s.pageHeader}
+          action={
+            <Pressable
+              style={s.addButton}
+              onPress={() => router.push("/add")}
+              accessibilityRole="button"
+            >
+              <Ionicons name="add" size={18} color={C.onAccent} />
+              <Text style={s.addButtonText}>Add</Text>
+            </Pressable>
+          }
+        />
+        <View style={s.sectionStack}>
+          <View style={s.sectionHead}>
+            <SectionHeader title="All activities" meta={`${count} ${count === 1 ? "entry" : "entries"}`} />
+          </View>
+          <View style={s.totalCard} accessibilityRole="status" accessibilityLabel={`Total ${spoken(Math.abs(total))}`}>
+            <Text style={s.totalLabel}>Total balance</Text>
+            <Text style={[s.totalAmount, total >= 0 ? s.totalPositive : s.totalNegative]}>
+              {total >= 0 ? "+" : "−"}
+              {money(Math.abs(total))}
+            </Text>
+          </View>
+        </View>
+        <ActivityFilters
+          fromDate={fromDate}
+          toDate={toDate}
+          datePreset={datePreset}
+          type={typeFilter}
+          description={description}
+          savedDescriptions={savedDescriptions}
+          onDatePresetChange={setDatePreset}
+          onFromDateChange={setFromDate}
+          onToDateChange={setToDate}
+          onTypeChange={setTypeFilter}
+          onDescriptionChange={setDescription}
+          onClear={clearFilters}
+        />
       </View>
-      <ActivityFilters
-        fromDate={fromDate}
-        toDate={toDate}
-        datePreset={datePreset}
-        type={typeFilter}
-        description={description}
-        savedDescriptions={savedDescriptions}
-        onDatePresetChange={setDatePreset}
-        onFromDateChange={setFromDate}
-        onToDateChange={setToDate}
-        onTypeChange={setTypeFilter}
-        onDescriptionChange={setDescription}
-        onClear={clearFilters}
-      />
-    </View>
+    ),
+    [
+      s,
+      router,
+      C.onAccent,
+      count,
+      spoken,
+      total,
+      money,
+      fromDate,
+      toDate,
+      datePreset,
+      typeFilter,
+      description,
+      savedDescriptions,
+      clearFilters,
+    ]
+  );
+
+  const emptyComponent = useMemo(
+    () => (
+      <View style={s.inset}>
+        {sorted.length === 0 ? (
+          <EmptyState
+            text="No activity yet."
+            actionLabel="Add your first transaction"
+            onAction={() => router.push("/add")}
+          />
+        ) : (
+          <EmptyState
+            text={invalidDateRange ? "The start date is after the end date." : "No activity matches these filters."}
+            actionLabel="Clear filters"
+            onAction={clearFilters}
+          />
+        )}
+      </View>
+    ),
+    [s.inset, sorted.length, router, invalidDateRange, clearFilters]
   );
 
   return (
@@ -191,51 +296,21 @@ export default function Transactions() {
             style={s.list}
             showsVerticalScrollIndicator={false}
             sections={sections}
-            keyExtractor={(e) => e.id}
+            keyExtractor={keyExtractor}
             renderItem={renderItem}
-            renderSectionHeader={({ section }) => (
-              <View style={s.dayWrap}>
-                <Text style={s.dayLabel} accessibilityRole="header" numberOfLines={1}>
-                  {section.title} ({section.count} {section.count === 1 ? "transaction" : "transactions"})
-                </Text>
-                <Text
-                  style={s.dayTotal}
-                  accessibilityLabel={`Net ${section.net >= 0 ? "plus" : "minus"} ${spoken(
-                    Math.abs(section.net)
-                  )}`}
-                  numberOfLines={1}
-                  ellipsizeMode="tail"
-                >
-                  {section.net >= 0 ? "+" : "−"}
-                  {money(Math.abs(section.net))}
-                </Text>
-              </View>
-            )}
+            renderSectionHeader={renderSectionHeader}
             stickySectionHeadersEnabled
             ListHeaderComponent={header}
-            ListEmptyComponent={
-              <View style={s.inset}>
-                {sorted.length === 0 ? (
-                  <EmptyState
-                    text="No activity yet."
-                    actionLabel="Add your first transaction"
-                    onAction={() => router.push("/add")}
-                  />
-                ) : (
-                  <EmptyState
-                    text={invalidDateRange ? "The start date is after the end date." : "No activity matches these filters."}
-                    actionLabel="Clear filters"
-                    onAction={clearFilters}
-                  />
-                )}
-              </View>
-            }
+            ListEmptyComponent={emptyComponent}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             initialNumToRender={12}
-            windowSize={9}
-            removeClippedSubviews={Platform.OS === "android"}
-            contentContainerStyle={{ paddingBottom: 100 }}
+            maxToRenderPerBatch={10}
+            updateCellsBatchingPeriod={50}
+            windowSize={5}
+            scrollEventThrottle={16}
+            removeClippedSubviews={Platform.OS !== "web"}
+            contentContainerStyle={{ paddingBottom: space.xxxl }}
           />
         </View>
       </KeyboardAvoidingView>
@@ -288,16 +363,36 @@ const makeStyles = (C: Palette) =>
     },
     list: { flex: 1 },
     inset: { paddingHorizontal: SCREEN_INSET },
-    header: { paddingHorizontal: SCREEN_INSET, paddingTop: layout.pageTop },
-    pageHeader: { marginBottom: layout.pageSectionGap },
-    sectionHead: { marginBottom: 16 },
+    header: { paddingHorizontal: SCREEN_INSET, paddingTop: space.xxl },
+    pageHeader: { marginBottom: space.xxl },
+    sectionStack: { gap: space.md },
+    sectionHead: { marginBottom: 0 },
+    totalCard: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      padding: space.lg,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: C.hairline,
+      backgroundColor: C.surface,
+      marginBottom: space.md,
+    },
+    totalLabel: { fontSize: 13, fontWeight: "600", color: C.textSecondary },
+    totalAmount: {
+      fontSize: 20,
+      fontWeight: "800",
+      fontVariant: ["tabular-nums"],
+    },
+    totalPositive: { color: C.income },
+    totalNegative: { color: C.expense },
     addButton: {
-      minHeight: 40,
+      minHeight: space.huge,
       flexDirection: "row",
       alignItems: "center",
-      gap: 4,
-      paddingHorizontal: 12,
-      borderRadius: 12,
+      gap: space.xs,
+      paddingHorizontal: space.sm,
+      borderRadius: space.md,
       backgroundColor: C.accent,
     },
     addButtonText: { color: C.onAccent, fontSize: 14, fontWeight: "700" },
@@ -305,12 +400,12 @@ const makeStyles = (C: Palette) =>
     dayWrap: {
       backgroundColor: C.canvas,
       paddingHorizontal: SCREEN_INSET,
-      paddingTop: 12,
-      paddingBottom: 6,
+      paddingTop: space.md,
+      paddingBottom: space.sm,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      gap: 12,
+      gap: space.md,
     },
     dayLabel: { flex: 1, minWidth: 0, color: C.textSecondary, fontSize: 13, fontWeight: "600" },
     dayTotal: {

@@ -140,10 +140,13 @@ export const supabaseAuthService: AuthService = {
       password,
       options: {
         data: { full_name: name.trim() },
-        emailRedirectTo: Linking.createURL("auth/callback"),
+        emailRedirectTo: `${typeof window !== "undefined" ? window.location.origin : ""}/confirmed`,
       },
     });
     if (error) mapAuthError(error);
+    if (!data.session && data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+      throw authError("email-in-use");
+    }
     return data.session ? toSession(data.session) : null;
   },
 

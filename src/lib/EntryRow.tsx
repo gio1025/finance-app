@@ -3,7 +3,6 @@ import { memo } from "react";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Entry, Palette, RecurringFrequency, Tag } from "./budget";
 import { type } from "./theme";
-import { Hairline } from "./ui";
 
 // Styles are built once per palette, not once per row
 const cache = new WeakMap<Palette, ReturnType<typeof makeStyles>>();
@@ -93,7 +92,7 @@ function EntryRow({ item, tag, C, money, spoken, recurrence, onMenu }: Props) {
           </Pressable>
         )}
       </View>
-      <Hairline inset={TILE + 12} />
+      <View style={s.divider} />
     </View>
   );
 }
@@ -131,4 +130,9 @@ const makeStyles = (C: Palette) =>
     title: { ...type.rowTitle, color: C.textPrimary },
     meta: { ...type.meta, color: C.textSecondary, marginTop: 2 },
     amount: { ...type.amount, color: C.textPrimary },
+    divider: {
+      height: StyleSheet.hairlineWidth,
+      backgroundColor: C.hairline,
+      marginLeft: TILE + 12,
+    },
   });

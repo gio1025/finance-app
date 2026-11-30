@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ElementRef } from "react";
@@ -79,6 +80,15 @@ export default function Login() {
     // Guest mode has no remote session; quick login is irrelevant here.
     void setShowPasswordForm(true);
     await continueAsGuest();
+  };
+
+  const handleSignInWithPasscode = async () => {
+    if (!quickEmail) {
+      setFormError("Set up passcode first in Settings.");
+      return;
+    }
+    setFormError("");
+    setShowPasswordForm(false);
   };
 
   const handleQuickLoginVerify = async (passcode: string) => {
@@ -226,6 +236,17 @@ export default function Login() {
           </View>
 
           <PrimaryButton label="Log in" onPress={submit} loading={loading} />
+
+          <Pressable
+            style={s.passcodeFallback}
+            onPress={handleSignInWithPasscode}
+            accessibilityRole="button"
+          >
+            <Ionicons name="lock-closed" size={16} color={C.muted} />
+            <Text style={s.passcodeFallbackText}>
+              {quickEmail ? "Sign in with passcode" : "Set up passcode first in Settings"}
+            </Text>
+          </Pressable>
         </>
       ) : (
         <>
@@ -331,6 +352,23 @@ const makeStyles = (C: Palette) =>
       fontWeight: "600",
       color: C.accent,
       textAlign: "center",
+    },
+    passcodeFallback: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 6,
+      minHeight: 44,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: C.line,
+      backgroundColor: C.card,
+      marginTop: 10,
+    },
+    passcodeFallbackText: {
+      fontSize: 14,
+      fontWeight: "600",
+      color: C.muted,
     },
   });
 

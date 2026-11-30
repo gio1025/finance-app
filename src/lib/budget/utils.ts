@@ -60,6 +60,11 @@ export const showDateTime = (date: string, time?: string) => {
   return v;
 };
 
+export const showCreatedAt = (createdAt: number) => {
+  const d = new Date(createdAt);
+  return `${showDate(toDateStr(d))}, ${showTime(toTimeStr(d))}`;
+};
+
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 const timeCache = new Map<string, string>();
 

@@ -86,6 +86,8 @@ export default function Transactions() {
   const [datePreset, setDatePreset] = useState<DatePreset>("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [createdFromDate, setCreatedFromDate] = useState("");
+  const [createdToDate, setCreatedToDate] = useState("");
   const [typeFilter, setTypeFilter] = useState<"all" | "income" | "expense">("all");
   const [description, setDescription] = useState("");
 
@@ -114,11 +116,15 @@ export default function Transactions() {
   const filteredEntries = useMemo(() => {
     if (invalidDateRange) return [];
     const query = description.trim().toLocaleLowerCase();
+    const createdFromMs = createdFromDate ? new Date(createdFromDate + "T00:00:00").getTime() : null;
+    const createdToMs = createdToDate ? new Date(createdToDate + "T23:59:59").getTime() : null;
     return sorted.filter((entry) => {
       const date = entryDate(entry);
       if (dateRange.from && date < dateRange.from) return false;
       if (dateRange.to && date > dateRange.to) return false;
       if (typeFilter !== "all" && entry.type !== typeFilter) return false;
+      if (createdFromMs !== null && entry.createdAt < createdFromMs) return false;
+      if (createdToMs !== null && entry.createdAt > createdToMs) return false;
       if (!query) return true;
       if (entry.title.toLocaleLowerCase().includes(query)) return true;
       if (entry.tagId) {
@@ -127,7 +133,16 @@ export default function Transactions() {
       }
       return false;
     });
-  }, [sorted, invalidDateRange, dateRange, typeFilter, description, tagMap]);
+  }, [
+    sorted,
+    invalidDateRange,
+    dateRange,
+    typeFilter,
+    description,
+    tagMap,
+    createdFromDate,
+    createdToDate,
+  ]);
 
   const sections = useMemo(
     () =>
@@ -195,6 +210,8 @@ export default function Transactions() {
   const clearFilters = useCallback(() => {
     setFromDate("");
     setToDate("");
+    setCreatedFromDate("");
+    setCreatedToDate("");
     setDatePreset("all");
     setTypeFilter("all");
     setDescription("");
@@ -240,6 +257,10 @@ export default function Transactions() {
           onDatePresetChange={setDatePreset}
           onFromDateChange={setFromDate}
           onToDateChange={setToDate}
+          onCreatedFromDateChange={setCreatedFromDate}
+          onCreatedToDateChange={setCreatedToDate}
+          createdFromDate={createdFromDate}
+          createdToDate={createdToDate}
           onTypeChange={setTypeFilter}
           onDescriptionChange={setDescription}
           onClear={clearFilters}
@@ -256,6 +277,8 @@ export default function Transactions() {
       money,
       fromDate,
       toDate,
+      createdFromDate,
+      createdToDate,
       datePreset,
       typeFilter,
       description,

@@ -29,6 +29,10 @@ type Props = {
   onToDateChange: (value: string) => void;
   onTypeChange: (value: Props["type"]) => void;
   onDescriptionChange: (value: string) => void;
+  onCreatedFromDateChange: (value: string) => void;
+  onCreatedToDateChange: (value: string) => void;
+  createdFromDate: string;
+  createdToDate: string;
   onClear: () => void;
 };
 
@@ -52,6 +56,10 @@ function ActivityFilters({
   onToDateChange,
   onTypeChange,
   onDescriptionChange,
+  onCreatedFromDateChange,
+  onCreatedToDateChange,
+  createdFromDate,
+  createdToDate,
   onClear,
 }: Props) {
   const { colors: C } = useBudget();
@@ -62,9 +70,14 @@ function ActivityFilters({
   const [expanded, setExpanded] = useState(false);
   const invalidRange = !!fromDate && !!toDate && fromDate > toDate;
   const typeName = type === "all" ? "All types" : type === "income" ? "Income" : "Expense";
-  const hasFilters = datePreset !== "all" || type !== "all" || !!description;
+  const hasFilters =
+    datePreset !== "all" || type !== "all" || !!description || !!createdFromDate || !!createdToDate;
   const activeFilterCount =
-    Number(datePreset !== "all") + Number(type !== "all") + Number(!!description.trim());
+    Number(datePreset !== "all") +
+    Number(type !== "all") +
+    Number(!!description.trim()) +
+    Number(!!createdFromDate) +
+    Number(!!createdToDate);
   const filterSummary = [
     datePreset === "custom" && (fromDate || toDate)
       ? `${fromDate ? showDate(fromDate) : "Any date"} – ${toDate ? showDate(toDate) : "Any date"}`
@@ -73,6 +86,8 @@ function ActivityFilters({
         : "",
     type !== "all" ? typeName : "",
     description ? `Description: “${description.trim()}”` : "",
+    (createdFromDate || createdToDate) &&
+      `Added ${createdFromDate ? showDate(createdFromDate) : "Any date"} – ${createdToDate ? showDate(createdToDate) : "Any date"}`,
   ].filter(Boolean);
 
   const options: { value: string; label: string; key?: string }[] =
@@ -212,6 +227,40 @@ function ActivityFilters({
               </View>
             )}
             {invalidRange && <Text style={s.error}>The start date must be on or before the end date.</Text>}
+          </View>
+
+          <View style={s.field}>
+            <Text style={s.label}>Added on</Text>
+            <View style={s.dateRow}>
+              <View style={s.dateField}>
+                <Text style={s.hint}>From</Text>
+                <View style={s.dateControl}>
+                  <DateField value={createdFromDate} onChange={onCreatedFromDateChange} compact />
+                </View>
+              </View>
+              <View style={s.dateField}>
+                <Text style={s.hint}>To</Text>
+                <View style={s.dateControl}>
+                  <DateField value={createdToDate} onChange={onCreatedToDateChange} compact />
+                </View>
+              </View>
+            </View>
+            {!!(createdFromDate || createdToDate) && (
+              <Pressable
+                style={s.clearRange}
+                onPress={() => {
+                  onCreatedFromDateChange("");
+                  onCreatedToDateChange("");
+                }}
+                accessibilityRole="button"
+              >
+                <Ionicons name="close-circle-outline" size={16} color={C.accent} />
+                <Text style={s.clearRangeText}>Clear added date range</Text>
+              </Pressable>
+            )}
+            {createdFromDate && createdToDate && createdFromDate > createdToDate && (
+              <Text style={s.error}>The start date must be on or before the end date.</Text>
+            )}
           </View>
 
           <View style={[s.dropdownRow, stackFields && s.stackedFields]}>

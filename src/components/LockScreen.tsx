@@ -148,25 +148,7 @@ export default function QuickLoginLockScreen({
                 biometricDisabled={biometricBusy}
                 pinLength={4}
                 onComplete={handleComplete}
-                onBiometric={biometricEnabled && !disabled ? handleBiometric : undefined}
               />
-              <Pressable
-                style={[s.biometricButton, biometricBusy && s.biometricButtonBusy]}
-                onPress={handleBiometric}
-                disabled={biometricBusy}
-                accessibilityRole="button"
-                accessibilityLabel={biometricBusy ? "Verifying biometrics…" : "Use biometrics"}
-              >
-                <Ionicons
-                  name={biometricBusy ? "reload-circle" : "finger-print"}
-                  size={22}
-                  color={C.onAccent}
-                  style={biometricBusy ? s.biometricLoader : undefined}
-                />
-                <Text style={[s.biometricButtonText, biometricBusy && s.biometricButtonBusyText]}>
-                  {biometricBusy ? "Verifying…" : "Use biometrics"}
-                </Text>
-              </Pressable>
             </>
           )}
         </View>

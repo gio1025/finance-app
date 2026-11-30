@@ -237,6 +237,19 @@ export default function Login() {
 
           <PrimaryButton label="Log in" onPress={submit} loading={loading} />
 
+          {biometricAvailable && (
+            <Pressable
+              style={s.biometricButton}
+              onPress={handleQuickLoginBiometric}
+              disabled={loading}
+              accessibilityRole="button"
+              accessibilityLabel="Unlock with biometrics"
+            >
+              <Ionicons name="finger-print" size={18} color={C.accent} />
+              <Text style={s.biometricButtonText}>Unlock with biometrics</Text>
+            </Pressable>
+          )}
+
           <Pressable
             style={s.passcodeFallback}
             onPress={handleSignInWithPasscode}
@@ -368,6 +381,23 @@ const makeStyles = (C: Palette) =>
       fontSize: 14,
       fontWeight: "600",
       color: C.muted,
+    },
+    biometricButton: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 8,
+      minHeight: 48,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: C.accent,
+      backgroundColor: C.accent,
+      marginTop: 10,
+    },
+    biometricButtonText: {
+      fontSize: 15,
+      fontWeight: "700",
+      color: C.onAccent,
     },
   });
 

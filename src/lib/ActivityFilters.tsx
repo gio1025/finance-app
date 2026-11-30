@@ -73,9 +73,13 @@ function ActivityFilters({
   const [dropdown, setDropdown] = useState<Dropdown>(null);
   const [expanded, setExpanded] = useState(false);
   const [allDescriptionsOpen, setAllDescriptionsOpen] = useState(false);
+  const [allDescSearch, setAllDescSearch] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const invalidRange = !!fromDate && !!toDate && fromDate > toDate;
   const typeName = type === "all" ? "All types" : type === "income" ? "Income" : "Expense";
+  const filteredAllDescriptions = allDescriptions.filter((d) =>
+    d.toLocaleLowerCase().includes(allDescSearch.toLocaleLowerCase())
+  );
   const hasFilters =
     datePreset !== "all" || type !== "all" || description.length > 0 || !!createdFromDate || !!createdToDate;
   const activeFilterCount =
@@ -351,9 +355,33 @@ function ActivityFilters({
       >
         <Pressable style={s.backdrop} onPress={() => setAllDescriptionsOpen(false)}>
           <Pressable style={s.menu} onPress={() => {}}>
-            <Text style={s.menuTitle}>All descriptions</Text>
+            <View style={s.modalHeader}>
+              <Text style={s.menuTitle}>All descriptions</Text>
+              <Pressable
+                style={s.clearSearch}
+                onPress={() => setAllDescSearch("")}
+                disabled={!allDescSearch}
+                accessibilityRole="button"
+              >
+                <Ionicons name="close-circle" size={18} color={C.textSecondary} />
+              </Pressable>
+            </View>
+            <View style={s.searchBar}>
+              <Ionicons name="search-outline" size={18} color={C.textSecondary} />
+              <TextInput
+                style={s.searchInput}
+                value={allDescSearch}
+                onChangeText={setAllDescSearch}
+                placeholder="Search descriptions"
+                placeholderTextColor={C.textTertiary}
+                autoCapitalize="none"
+                autoCorrect={false}
+                returnKeyType="search"
+                accessibilityLabel="Search descriptions"
+              />
+            </View>
             <ScrollView keyboardShouldPersistTaps="handled">
-              {allDescriptions.map((desc) => {
+              {filteredAllDescriptions.map((desc) => {
                 const selected = description.includes(desc);
                 return (
                   <Pressable
@@ -371,6 +399,11 @@ function ActivityFilters({
                   </Pressable>
                 );
               })}
+              {filteredAllDescriptions.length === 0 && (
+                <View style={s.emptyWrap}>
+                  <Text style={s.emptyText}>No descriptions match.</Text>
+                </View>
+              )}
             </ScrollView>
           </Pressable>
         </Pressable>
@@ -392,6 +425,39 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
     },
     searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
     searchMain: { flex: 1 },
+    modalHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+      paddingHorizontal: 4,
+      marginBottom: 6,
+    },
+    clearSearch: {
+      width: 32,
+      height: 32,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: C.hairline,
+      backgroundColor: C.canvas,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    searchBar: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      paddingHorizontal: 4,
+      paddingVertical: 8,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: C.hairline,
+      backgroundColor: C.surface,
+    },
+    emptyWrap: {
+      alignItems: "center",
+      justifyContent: "center",
+      paddingVertical: 24,
+    },
+    emptyText: { fontSize: 14, color: C.textSecondary },
     filterToggle: {
       minHeight: 44,
       flexDirection: "row",

@@ -85,7 +85,7 @@ function ActivityFilters({
   const activeFilterCount =
     Number(datePreset !== "all") +
     Number(type !== "all") +
-    Number(description.length > 0) +
+    description.length +
     Number(!!createdFromDate) +
     Number(!!createdToDate);
   const filterSummary = [

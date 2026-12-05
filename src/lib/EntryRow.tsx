@@ -63,11 +63,16 @@ function EntryRow({ item, tag, C, money, spoken, recurrence, onMenu }: Props) {
             isIncome ? "plus" : "minus"
           } ${spoken(item.amount)}${sub ? `, ${sub}` : ""}`}
         >
-          <View style={s.tile}>
+          <View
+            style={[
+              s.tile,
+              { backgroundColor: isIncome ? C.incomeSoft : C.expenseSoft },
+            ]}
+          >
             <Ionicons
-              name={isIncome ? "arrow-down-outline" : "arrow-up-outline"}
-              size={16}
-              color={C.textSecondary}
+              name={isIncome ? "wallet-outline" : "receipt-outline"}
+              size={18}
+              color={isIncome ? C.positive : C.negative}
             />
           </View>
           <View style={s.text}>

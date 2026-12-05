@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Clipboard,
@@ -117,6 +117,8 @@ export default function Settings() {
   const [quickLoginLoading, setQuickLoginLoading] = useState(false);
   const [quickLoginEmail, setQuickLoginEmail] = useState("");
   const [quickLoginEnabled, setQuickLoginEnabled] = useState(false);
+  const [quickLoginStateLoaded, setQuickLoginStateLoaded] = useState(false);
+  const [quickLoginStateError, setQuickLoginStateError] = useState("");
   const [quickLoginBiometricsEnabled, setQuickLoginBiometricsEnabled] = useState(false);
   const [quickLoginBiometricAvailable, setQuickLoginBiometricAvailable] = useState(false);
   const [descriptionName, setDescriptionName] = useState("");
@@ -283,22 +285,33 @@ export default function Settings() {
     }
   };
 
-  const loadQuickLoginState = async () => {
+  const loadQuickLoginState = useCallback(async () => {
     try {
       const [state, bioAvailable] = await Promise.all([
         getQuickLoginState(),
         hasBiometrics(),
       ]);
+      setQuickLoginStateError("");
       setQuickLoginEmail(state?.email ?? "");
       setQuickLoginEnabled(Boolean(state?.email && state.refreshToken));
       setQuickLoginBiometricsEnabled(Boolean(state?.biometricsEnabled));
       setQuickLoginBiometricAvailable(bioAvailable);
-    } catch {
+    } catch (error) {
+      console.warn("Unable to load quick login settings.", error);
       setQuickLoginEmail("");
+      setQuickLoginEnabled(false);
       setQuickLoginBiometricsEnabled(false);
       setQuickLoginBiometricAvailable(false);
+      setQuickLoginStateError("Couldn't check saved quick login settings. Tap to retry.");
+    } finally {
+      setQuickLoginStateLoaded(true);
     }
-  };
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    void Promise.resolve().then(loadQuickLoginState);
+  }, [loadQuickLoginState, user]);
 
   const openQuickLogin = async () => {
     setQuickLoginError("");
@@ -357,7 +370,8 @@ export default function Settings() {
     }
   };
 
-  const handleChangePin = async () => {
+  const handleChangePin = () => {
+    setQuickLoginOpen(true);
     setQuickLoginStep("change-current");
     setQuickLoginCurrentPin("");
     setQuickLoginNewPin("");
@@ -453,6 +467,12 @@ export default function Settings() {
       await signOut();
     }
   };
+
+  const quickLoginProgress = quickLoginStep === "done"
+    ? 2
+    : quickLoginStep === "biometric"
+      ? 1
+      : 0;
 
   return (
     <SafeAreaView style={s.screen} edges={["top", "left", "right"]}>
@@ -560,7 +580,30 @@ export default function Settings() {
               Sign in faster with a 4-digit passcode or facial recognition instead of entering your email
               and password every time.
             </Text>
-            {quickLoginEnabled ? (
+            {!quickLoginStateLoaded ? (
+              <View style={s.manageRow}>
+                <View style={{ flex: 1 }}>
+                  <Text style={s.cardTitle}>Checking quick login</Text>
+                  <Text style={s.note}>Loading saved passcode and biometric settings…</Text>
+                </View>
+                <Ionicons name="reload-outline" size={20} color={C.muted} />
+              </View>
+            ) : quickLoginStateError ? (
+              <Pressable
+                style={s.manageRow}
+                onPress={() => {
+                  setQuickLoginStateLoaded(false);
+                  void loadQuickLoginState();
+                }}
+                accessibilityRole="button"
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={s.cardTitle}>Quick login unavailable</Text>
+                  <Text style={s.note}>{quickLoginStateError}</Text>
+                </View>
+                <Ionicons name="refresh-outline" size={20} color={C.accent} />
+              </Pressable>
+            ) : quickLoginEnabled ? (
               <>
                 <View style={s.manageRow}>
                   <View style={{ flex: 1 }}>
@@ -957,71 +1000,61 @@ export default function Settings() {
               onPress={() => setQuickLoginOpen(false)}
             />
             <View style={[s.descriptionSheet, desktop && s.desktopModalSheet]}>
-                <View style={s.grabber} />
-                <View style={s.sheetHead}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.sheetTitle}>
-                      {quickLoginStep === "done" ? "Quick login" : "Set up quick login"}
-                    </Text>
-                    <View style={s.quickLoginStepper}>
-                      {[
-                        { key: "pin", label: "Passcode", icon: "lock-closed" },
-                        { key: "biometric", label: "Biometrics", icon: "finger-print" },
-                        { key: "done", label: "Done", icon: "checkmark-circle" },
-                      ].map((step, i) => {
-                        const isLast = i === 2;
-                        const active =
-                          quickLoginStep === step.key ||
-                          (quickLoginStep === "done" && step.key === "done") ||
-                          (quickLoginStep === "confirm" && step.key === "pin") ||
-                          (quickLoginStep.startsWith("change") && step.key === "pin");
-                        const completed =
-                          quickLoginStep === "done" ||
-                          (quickLoginStep === "biometric" && step.key === "pin") ||
-                          (quickLoginStep.startsWith("change") && step.key === "pin" && quickLoginStep !== "change-current") ||
-                          (quickLoginStep === "change-confirm" && step.key === "pin");
-                        return (
-                          <View key={step.key} style={[s.quickLoginStep, active && s.quickLoginStepActive]}>
-                            <View style={[s.quickLoginStepCircle, active && s.quickLoginStepCircleActive]}>
-                              {completed ? (
-                                <Ionicons name="checkmark" size={14} color={C.onAccent} />
-                              ) : active ? (
-                                <Ionicons name={step.icon as any} size={14} color={C.accent} />
-                              ) : (
-                                <Ionicons name={step.icon as any} size={14} color={C.muted} />
-                              )}
-                            </View>
-                            {!isLast && (
-                              <View
-                                style={[
-                                  s.quickLoginStepLine,
-                                  (completed || active) && s.quickLoginStepLineActive,
-                                ]}
-                              />
-                            )}
-                            <Text style={[s.quickLoginStepLabel, active && s.quickLoginStepLabelActive]}>
-                              {step.label}
-                            </Text>
-                          </View>
-                        );
-                      })}
-                    </View>
-                    <Text style={s.descriptionSubtitle}>
-                      {quickLoginStep === "done"
-                        ? "Manage your passcode and biometric login."
-                        : quickLoginStep.startsWith("change")
-                          ? "Update your passcode."
-                          : "Create a 4-digit passcode for faster sign-in."}
-                    </Text>
-                  </View>
-                  <Pressable
-                    onPress={() => setQuickLoginOpen(false)}
-                    hitSlop={12}
-                    accessibilityLabel="Close quick login"
-                  >
-                    <Ionicons name="close" size={26} color={C.muted} />
-                  </Pressable>
+              <View style={s.grabber} />
+              <View style={s.quickLoginHeader}>
+                <Text style={s.quickLoginHeaderTitle}>
+                  {quickLoginStep === "done" ? "Quick login" : "Set up quick login"}
+                </Text>
+                <View
+                  style={s.quickLoginStepper}
+                  accessibilityLabel={`Step ${quickLoginProgress + 1} of 3`}
+                >
+                  {[
+                    { key: "pin", label: "Passcode", icon: "lock-closed" },
+                    { key: "biometric", label: "Biometrics", icon: "finger-print" },
+                    { key: "done", label: "Done", icon: "checkmark-circle" },
+                  ].map((step, i) => {
+                    const active = i === quickLoginProgress;
+                    const completed = i < quickLoginProgress;
+                    return (
+                      <View key={step.key} style={s.quickLoginStep}>
+                        {i < 2 && (
+                          <View
+                            style={[
+                              s.quickLoginStepLine,
+                              completed && s.quickLoginStepLineActive,
+                            ]}
+                          />
+                        )}
+                        <View
+                          style={[
+                            s.quickLoginStepCircle,
+                            (active || completed) && s.quickLoginStepCircleActive,
+                          ]}
+                        >
+                          {completed ? (
+                            <Ionicons name="checkmark" size={14} color={C.onAccent} />
+                          ) : active ? (
+                            <Ionicons name={step.icon as any} size={14} color={C.onAccent} />
+                          ) : (
+                            <Ionicons name={step.icon as any} size={14} color={C.muted} />
+                          )}
+                        </View>
+                        <Text style={[s.quickLoginStepLabel, active && s.quickLoginStepLabelActive]}>
+                          {step.label}
+                        </Text>
+                      </View>
+                    );
+                  })}
                 </View>
+                <Text style={s.quickLoginHeaderSubtitle}>
+                  {quickLoginStep === "done"
+                    ? "Manage your passcode and biometric login."
+                    : quickLoginStep.startsWith("change")
+                      ? "Update your passcode."
+                      : "Create a 4-digit passcode for faster sign-in."}
+                </Text>
+              </View>
                 {quickLoginStep === "pin" && (
                   <View style={s.quickLoginForm}>
                     <View style={s.quickLoginCard}>
@@ -1063,16 +1096,19 @@ export default function Settings() {
                         <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
-                    <View style={s.descriptionActions}>
+                    <View style={s.quickLoginActions}>
                       <Pressable
-                        style={s.descriptionCancel}
+                        style={s.quickLoginSecondary}
                         onPress={() => setQuickLoginOpen(false)}
                         accessibilityRole="button"
                       >
-                        <Text style={s.descriptionCancelText}>Cancel</Text>
+                        <Text style={s.quickLoginSecondaryText}>Cancel</Text>
                       </Pressable>
                       <Pressable
-                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        style={[
+                          s.quickLoginPrimary,
+                          (quickLoginPin.length < 4 || quickLoginLoading) && s.quickLoginPrimaryDisabled,
+                        ]}
                         onPress={handleQuickLoginPinComplete}
                         accessibilityRole="button"
                         disabled={quickLoginPin.length < 4 || quickLoginLoading}
@@ -1127,16 +1163,19 @@ export default function Settings() {
                         <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
-                    <View style={s.descriptionActions}>
+                    <View style={s.quickLoginActions}>
                       <Pressable
-                        style={s.descriptionCancel}
+                        style={s.quickLoginSecondary}
                         onPress={() => setQuickLoginStep("pin")}
                         accessibilityRole="button"
                       >
-                        <Text style={s.descriptionCancelText}>Back</Text>
+                        <Text style={s.quickLoginSecondaryText}>Back</Text>
                       </Pressable>
                       <Pressable
-                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        style={[
+                          s.quickLoginPrimary,
+                          (quickLoginConfirmPin.length < 4 || quickLoginLoading) && s.quickLoginPrimaryDisabled,
+                        ]}
                         onPress={handleQuickLoginConfirm}
                         accessibilityRole="button"
                         disabled={quickLoginConfirmPin.length < 4 || quickLoginLoading}
@@ -1179,16 +1218,22 @@ export default function Settings() {
                         </View>
                       </Pressable>
                     </View>
-                    <View style={s.descriptionActions}>
+                    {!!quickLoginError && (
+                      <View style={s.errorBanner}>
+                        <Ionicons name="alert-circle-outline" size={18} color={C.expense} />
+                        <Text style={s.errorText}>{quickLoginError}</Text>
+                      </View>
+                    )}
+                    <View style={s.quickLoginActions}>
                       <Pressable
-                        style={s.descriptionCancel}
+                        style={s.quickLoginSecondary}
                         onPress={() => setQuickLoginStep("confirm")}
                         accessibilityRole="button"
                       >
-                        <Text style={s.descriptionCancelText}>Back</Text>
+                        <Text style={s.quickLoginSecondaryText}>Back</Text>
                       </Pressable>
                       <Pressable
-                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        style={[s.quickLoginPrimary, quickLoginLoading && s.quickLoginPrimaryDisabled]}
                         onPress={handleSetupQuickLogin}
                         accessibilityRole="button"
                         disabled={quickLoginLoading}
@@ -1197,7 +1242,7 @@ export default function Settings() {
                           <Ionicons name="reload-circle" size={18} color={C.onAccent} style={s.saveLoader} />
                         ) : (
                           <Text style={s.descriptionSaveText}>
-                            {quickLoginEnableBiometric ? "Set up with biometrics" : "Set up passcode"}
+                            {quickLoginEnableBiometric ? "Enable & finish" : "Finish setup"}
                           </Text>
                         )}
                       </Pressable>
@@ -1245,16 +1290,19 @@ export default function Settings() {
                         <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
-                    <View style={s.descriptionActions}>
+                    <View style={s.quickLoginActions}>
                       <Pressable
-                        style={s.descriptionCancel}
+                        style={s.quickLoginSecondary}
                         onPress={() => setQuickLoginStep("done")}
                         accessibilityRole="button"
                       >
-                        <Text style={s.descriptionCancelText}>Back</Text>
+                        <Text style={s.quickLoginSecondaryText}>Back</Text>
                       </Pressable>
                       <Pressable
-                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        style={[
+                          s.quickLoginPrimary,
+                          (quickLoginCurrentPin.length < 4 || quickLoginLoading) && s.quickLoginPrimaryDisabled,
+                        ]}
                         onPress={handleChangeCurrentPin}
                         accessibilityRole="button"
                         disabled={quickLoginCurrentPin.length < 4 || quickLoginLoading}
@@ -1309,16 +1357,19 @@ export default function Settings() {
                         <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
-                    <View style={s.descriptionActions}>
+                    <View style={s.quickLoginActions}>
                       <Pressable
-                        style={s.descriptionCancel}
+                        style={s.quickLoginSecondary}
                         onPress={() => setQuickLoginStep("change-current")}
                         accessibilityRole="button"
                       >
-                        <Text style={s.descriptionCancelText}>Back</Text>
+                        <Text style={s.quickLoginSecondaryText}>Back</Text>
                       </Pressable>
                       <Pressable
-                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        style={[
+                          s.quickLoginPrimary,
+                          (quickLoginNewPin.length < 4 || quickLoginLoading) && s.quickLoginPrimaryDisabled,
+                        ]}
                         onPress={handleChangeNewPin}
                         accessibilityRole="button"
                         disabled={quickLoginNewPin.length < 4 || quickLoginLoading}
@@ -1374,16 +1425,19 @@ export default function Settings() {
                         <Text style={s.errorText}>{quickLoginError}</Text>
                       </View>
                     )}
-                    <View style={s.descriptionActions}>
+                    <View style={s.quickLoginActions}>
                       <Pressable
-                        style={s.descriptionCancel}
+                        style={s.quickLoginSecondary}
                         onPress={() => setQuickLoginStep("change-new")}
                         accessibilityRole="button"
                       >
-                        <Text style={s.descriptionCancelText}>Back</Text>
+                        <Text style={s.quickLoginSecondaryText}>Back</Text>
                       </Pressable>
                       <Pressable
-                        style={[s.descriptionSave, { backgroundColor: C.accent }]}
+                        style={[
+                          s.quickLoginPrimary,
+                          (quickLoginConfirmPin.length < 4 || quickLoginLoading) && s.quickLoginPrimaryDisabled,
+                        ]}
                         onPress={handleChangeConfirmPin}
                         accessibilityRole="button"
                         disabled={quickLoginConfirmPin.length < 4 || quickLoginLoading}
@@ -1391,7 +1445,7 @@ export default function Settings() {
                         {quickLoginLoading ? (
                           <Ionicons name="reload-circle" size={18} color={C.onAccent} style={s.saveLoader} />
                         ) : (
-                          <Text style={s.descriptionSaveText}>Done</Text>
+                          <Text style={s.quickLoginDoneButtonText}>Done</Text>
                         )}
                       </Pressable>
                     </View>
@@ -1420,7 +1474,7 @@ export default function Settings() {
                     </View>
                     <View style={s.doneActions}>
                       <Pressable
-                        style={[s.manageRow, { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: C.line }]}
+                        style={[s.manageRow, s.quickLoginManageRow]}
                         onPress={handleChangePin}
                         accessibilityRole="button"
                       >
@@ -1436,7 +1490,7 @@ export default function Settings() {
                       </Pressable>
                       {quickLoginBiometricAvailable && (
                         <Pressable
-                          style={s.manageRow}
+                          style={[s.manageRow, s.quickLoginManageRow]}
                           onPress={handleToggleBiometrics}
                           accessibilityRole="button"
                           accessibilityState={{ checked: quickLoginBiometricsEnabled }}
@@ -1472,12 +1526,18 @@ export default function Settings() {
                         <Text style={s.dangerText}>Remove quick login</Text>
                       </Pressable>
                     </View>
+                    {!!quickLoginError && (
+                      <View style={s.errorBanner}>
+                        <Ionicons name="alert-circle-outline" size={18} color={C.expense} />
+                        <Text style={s.errorText}>{quickLoginError}</Text>
+                      </View>
+                    )}
                     <Pressable
-                      style={s.doneClose}
+                      style={s.quickLoginDoneButton}
                       onPress={() => setQuickLoginOpen(false)}
                       accessibilityRole="button"
                     >
-                      <Text style={s.doneCloseText}>Done</Text>
+                      <Text style={s.descriptionSaveText}>Done</Text>
                     </Pressable>
               </View>
             )}
@@ -2199,21 +2259,28 @@ const makeStyles = (C: Palette) => {
       borderTopColor: C.line,
     },
     quickLoginForm: {
-      gap: space.md,
-      paddingHorizontal: space.md,
+      gap: space.lg,
+      paddingHorizontal: space.xl,
     },
     quickLoginCard: {
+      width: "100%",
       backgroundColor: C.card,
       borderRadius: 16,
       borderWidth: 1,
       borderColor: C.hairline,
       padding: space.xl,
       alignItems: "center",
+      gap: space.md,
     },
     quickLoginLabel: { fontSize: 18, fontWeight: "800", color: C.ink, marginBottom: space.xs },
-    quickLoginInputHelper: { fontSize: 14, color: C.muted, marginBottom: space.md },
+    quickLoginInputHelper: {
+      fontSize: 14,
+      color: C.muted,
+      lineHeight: 21,
+      textAlign: "center",
+    },
     quickLoginInput: {
-      flex: 1,
+      width: "100%",
       minHeight: 56,
       paddingHorizontal: space.lg,
       borderRadius: 12,
@@ -2229,7 +2296,6 @@ const makeStyles = (C: Palette) => {
       flexDirection: "row",
       justifyContent: "center",
       gap: 10,
-      marginTop: space.lg,
     },
     quickLoginDigit: {
       width: 16,
@@ -2247,6 +2313,7 @@ const makeStyles = (C: Palette) => {
       flexDirection: "row",
       alignItems: "center",
       gap: space.md,
+      width: "100%",
       padding: space.md,
       borderRadius: 12,
       borderWidth: 1,
@@ -2261,10 +2328,9 @@ const makeStyles = (C: Palette) => {
       width: 72,
       height: 72,
       borderRadius: 36,
-      backgroundColor: C.accentSoft,
+      backgroundColor: C.accent,
       alignItems: "center",
       justifyContent: "center",
-      marginBottom: space.md,
     },
     pinTitle: { fontSize: 20, fontWeight: "800", color: C.ink, textAlign: "center" },
     quickLoginToggleText: { fontSize: 16, fontWeight: "700", color: C.ink },
@@ -2285,6 +2351,26 @@ const makeStyles = (C: Palette) => {
       backgroundColor: C.muted,
       opacity: 0.6,
       marginTop: 10,
+    },
+    quickLoginHeader: {
+      alignItems: "center",
+      paddingHorizontal: space.xl,
+      paddingTop: space.xl,
+      paddingBottom: space.md,
+    },
+    quickLoginHeaderTitle: {
+      fontSize: 20,
+      fontWeight: "800",
+      color: C.ink,
+      letterSpacing: -0.5,
+      textAlign: "center",
+    },
+    quickLoginHeaderSubtitle: {
+      marginTop: space.md,
+      fontSize: 14,
+      lineHeight: 20,
+      color: C.textSecondary,
+      textAlign: "center",
     },
     sheetHead: {
       flexDirection: "row",
@@ -2313,17 +2399,17 @@ const makeStyles = (C: Palette) => {
     emptyText: { fontSize: 15, color: C.muted, textAlign: "center" },
     quickLoginStepper: {
       flexDirection: "row",
-      justifyContent: "center",
       alignItems: "center",
-      gap: 6,
+      width: "100%",
       marginTop: space.lg,
+      paddingHorizontal: space.md,
     },
     quickLoginStep: {
-      flexDirection: "column",
+      flex: 1,
+      position: "relative",
       alignItems: "center",
-      gap: 6,
+      gap: space.sm,
     },
-    quickLoginStepActive: {},
     quickLoginStepCircle: {
       width: 30,
       height: 30,
@@ -2337,11 +2423,14 @@ const makeStyles = (C: Palette) => {
     },
     quickLoginStepCircleActive: {
       borderColor: C.accent,
-      backgroundColor: C.accentSoft,
+      backgroundColor: C.accent,
     },
     quickLoginStepLine: {
-      width: 16,
-      height: 1,
+      position: "absolute",
+      top: 14,
+      left: "50%",
+      width: "100%",
+      height: 2,
       backgroundColor: C.line,
     },
     quickLoginStepLineActive: {
@@ -2356,19 +2445,53 @@ const makeStyles = (C: Palette) => {
       fontSize: 12,
       fontWeight: "700",
       color: C.textTertiary,
+      textAlign: "center",
     },
     quickLoginStepLabelActive: {
       color: C.accent,
     },
+    quickLoginActions: {
+      flexDirection: "row",
+      gap: space.md,
+      width: "100%",
+    },
+    quickLoginSecondary: {
+      flex: 1,
+      minHeight: 50,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: space.md,
+      borderRadius: 12,
+      borderWidth: 1,
+      borderColor: C.line,
+      backgroundColor: C.bg,
+    },
+    quickLoginSecondaryText: {
+      color: C.muted,
+      fontWeight: "700",
+      fontSize: 15,
+    },
+    quickLoginPrimary: {
+      flex: 1,
+      minHeight: 50,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: space.md,
+      borderRadius: 12,
+      backgroundColor: C.accent,
+    },
+    quickLoginPrimaryDisabled: {
+      opacity: 0.5,
+    },
     errorBanner: {
       flexDirection: "row",
       alignItems: "center",
+      alignSelf: "stretch",
       gap: 10,
       paddingHorizontal: 14,
       paddingVertical: 10,
       borderRadius: 10,
       backgroundColor: C.expenseSoft ?? C.expense,
-      marginTop: space.sm,
     },
     errorText: {
       fontSize: 13,
@@ -2380,21 +2503,21 @@ const makeStyles = (C: Palette) => {
     },
     quickLoginDone: {
       alignItems: "center",
-      gap: space.lg,
-      marginTop: space.xxl,
-      paddingBottom: space.xxl,
-      paddingHorizontal: space.md,
+      gap: space.md,
+      marginTop: space.md,
+      paddingBottom: space.lg,
+      paddingHorizontal: space.xl,
     },
     doneIconWrap: {
-      width: 80,
-      height: 80,
-      borderRadius: 40,
+      width: 72,
+      height: 72,
+      borderRadius: 36,
       backgroundColor: C.incomeSoft ?? C.income,
       alignItems: "center",
       justifyContent: "center",
     },
     doneTitle: {
-      fontSize: 24,
+      fontSize: 22,
       fontWeight: "800",
       color: C.ink,
       textAlign: "center",
@@ -2404,24 +2527,22 @@ const makeStyles = (C: Palette) => {
       color: C.textSecondary,
       textAlign: "center",
       lineHeight: 24,
-      maxWidth: 320,
-      marginBottom: space.xl,
+      width: "100%",
     },
     doneCard: {
       backgroundColor: C.card,
       borderRadius: 20,
       borderWidth: 1,
       borderColor: C.line,
-      padding: space.xl,
+      padding: space.lg,
       width: "100%",
-      maxWidth: 340,
-      marginTop: space.lg,
+      marginTop: 0,
       alignItems: "center",
     },
     doneCardRow: {
       flexDirection: "row",
       alignItems: "center",
-      gap: space.lg,
+      gap: space.md,
       width: "100%",
     },
     doneCardIcon: {
@@ -2443,18 +2564,28 @@ const makeStyles = (C: Palette) => {
       color: C.ink,
     },
     doneActions: {
-      marginTop: space.xl,
       width: "100%",
-      maxWidth: 340,
+      gap: space.sm,
     },
-    doneClose: {
-      marginTop: space.xxl,
+    quickLoginManageRow: {
+      marginBottom: 0,
+      padding: space.md,
+      borderRadius: 14,
+    },
+    quickLoginDoneButton: {
+      width: "100%",
+      minHeight: 50,
+      marginTop: 0,
       alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: space.md,
+      borderRadius: 12,
+      backgroundColor: C.accent,
     },
-    doneCloseText: {
-      fontSize: 16,
+    quickLoginDoneButtonText: {
+      fontSize: 15,
       fontWeight: "700",
-      color: C.accent,
+      color: C.onAccent,
     },
     cardRow: {
       flexDirection: "row",

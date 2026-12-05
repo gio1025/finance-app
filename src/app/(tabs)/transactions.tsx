@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
   Platform,
@@ -81,8 +81,10 @@ export default function Transactions() {
   const spoken = useSpokenMoney();
   const s = useMemo(() => makeStyles(C), [C]);
   const router = useRouter();
+  const listRef = useRef<SectionList<Entry, Section>>(null);
   const [actionEntry, setActionEntry] = useState<Entry | null>(null);
   const [recurringEntry, setRecurringEntry] = useState<Entry | null>(null);
+  const [showScrollToTop, setShowScrollToTop] = useState(false);
   const [datePreset, setDatePreset] = useState<DatePreset>("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
@@ -181,6 +183,9 @@ export default function Transactions() {
     : undefined;
 
   const remove = useCallback((e: Entry) => deleteEntry(e), [deleteEntry]);
+  const scrollToTop = useCallback(() => {
+    listRef.current?.getScrollResponder()?.scrollTo({ x: 0, y: 0, animated: true });
+  }, []);
 
   const renderItem: SectionListRenderItem<Entry, Section> = useCallback(
     ({ item }) => (
@@ -330,6 +335,7 @@ export default function Transactions() {
       >
         <View style={s.listContainer}>
           <SectionList<Entry, Section>
+            ref={listRef}
             style={s.list}
             showsVerticalScrollIndicator={false}
             sections={sections}
@@ -339,6 +345,10 @@ export default function Transactions() {
             stickySectionHeadersEnabled
             ListHeaderComponent={header}
             ListEmptyComponent={emptyComponent}
+            onScroll={(event) => {
+              const shouldShow = event.nativeEvent.contentOffset.y > 240;
+              setShowScrollToTop((current) => current === shouldShow ? current : shouldShow);
+            }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             initialNumToRender={12}
@@ -347,8 +357,23 @@ export default function Transactions() {
             windowSize={5}
             scrollEventThrottle={16}
             removeClippedSubviews={Platform.OS !== "web"}
-            contentContainerStyle={{ paddingBottom: space.xxxl }}
+            contentContainerStyle={{ paddingBottom: space.xxxl + space.xl }}
           />
+          {showScrollToTop && (
+            <Pressable
+              style={({ pressed }) => [
+                s.scrollToTopButton,
+                pressed && s.scrollToTopButtonPressed,
+              ]}
+              onPress={scrollToTop}
+              accessibilityRole="button"
+              accessibilityLabel="Back to top"
+              accessibilityHint="Scrolls to the beginning of the activity list"
+            >
+              <Ionicons name="arrow-up" size={18} color={C.onAccent} />
+              <Text style={s.scrollToTopButtonText}>Back to top</Text>
+            </Pressable>
+          )}
         </View>
       </KeyboardAvoidingView>
       <EntryActionsSheet
@@ -399,6 +424,36 @@ const makeStyles = (C: Palette) =>
       alignSelf: "center",
     },
     list: { flex: 1 },
+    scrollToTopButton: {
+      position: "absolute",
+      right: SCREEN_INSET,
+      bottom: space.lg,
+      minHeight: 48,
+      flexDirection: "row",
+      gap: space.sm,
+      alignItems: "center",
+      justifyContent: "center",
+      paddingHorizontal: space.lg,
+      borderRadius: 24,
+      backgroundColor: C.accent,
+      borderWidth: 1,
+      borderColor: C.hairline,
+      elevation: 4,
+      shadowColor: C.ink,
+      shadowOffset: { width: 0, height: 3 },
+      shadowOpacity: 0.2,
+      shadowRadius: 5,
+      zIndex: 1,
+    },
+    scrollToTopButtonPressed: {
+      opacity: 0.85,
+      transform: [{ scale: 0.97 }],
+    },
+    scrollToTopButtonText: {
+      color: C.onAccent,
+      fontSize: 14,
+      fontWeight: "700",
+    },
     inset: { paddingHorizontal: SCREEN_INSET },
     header: { paddingHorizontal: SCREEN_INSET, paddingTop: space.xxl },
     pageHeader: { marginBottom: space.xxl },

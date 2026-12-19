@@ -153,8 +153,10 @@ export function BudgetProvider({
       let shouldSyncRemote = false;
       setSyncStatus(userId && isSupabaseConfigured ? "syncing" : "notConnected");
       try {
-        await removeLegacyLocalBudgetData();
-        const rawTheme = await AsyncStorage.getItem(THEME_KEY);
+        const [rawTheme] = await Promise.all([
+          AsyncStorage.getItem(THEME_KEY),
+          removeLegacyLocalBudgetData(),
+        ]);
         const defaultSnapshot = getDefaultSnapshot();
         let snapshot = defaultSnapshot;
 
@@ -247,8 +249,9 @@ export function BudgetProvider({
   }, [loaded, remoteReady, userId, queueSync]);
 
   useEffect(() => {
-    if (!loaded || !remoteReady || !userId) return;
     const snapshot = { entries, recurringRules, tags, savedDescriptions, currency };
+    snapshotRef.current = snapshot;
+    if (!loaded || !remoteReady || !userId) return;
     void queueSync(snapshot)
       .then(() => setSyncStatus("synced"))
       .catch((error: unknown) => {

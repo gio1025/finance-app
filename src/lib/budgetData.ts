@@ -129,7 +129,9 @@ async function syncChangedRows<T extends { id: string }>(
   const beforeById = new Map(before.map((item) => [item.id, item]));
   const newRows = after.filter((item) => !beforeById.has(item.id)).map(toRow);
   if (newRows.length) {
-    const { error } = await client.from(table).insert(newRows);
+    const { error } = await client
+      .from(table)
+      .upsert(newRows, { onConflict: "user_id,id", ignoreDuplicates: true });
     if (error) throw error;
   }
 
@@ -152,14 +154,16 @@ export async function syncBudgetData(
   snapshot: BudgetSnapshot
 ) {
   const client = requireSupabase();
-  if (previous.currency !== snapshot.currency) {
-    const { error } = await client
-      .from("user_settings")
-      .upsert({ user_id: userId, currency: snapshot.currency }, { onConflict: "user_id" });
-    if (error) throw error;
-  }
-
-  await syncChangedRows(userId, "budget_entries", previous.entries, snapshot.entries, (entry) => ({
+  const currencySync =
+    previous.currency !== snapshot.currency
+      ? client
+          .from("user_settings")
+          .upsert({ user_id: userId, currency: snapshot.currency }, { onConflict: "user_id" })
+          .then(({ error }) => {
+            if (error) throw error;
+          })
+      : Promise.resolve();
+  const entriesSync = syncChangedRows(userId, "budget_entries", previous.entries, snapshot.entries, (entry) => ({
     id: entry.id,
     user_id: userId,
     type: entry.type,
@@ -171,34 +175,36 @@ export async function syncBudgetData(
     tag_id: entry.tagId ?? null,
     recurring_id: entry.recurringId ?? null,
   }));
-  await syncChangedRows(
-    userId,
-    "budget_recurring",
-    previous.recurringRules,
-    snapshot.recurringRules,
-    (rule) => ({
-      id: rule.id,
-      user_id: userId,
-      source_entry_id: rule.sourceEntryId,
-      type: rule.type,
-      title: rule.title,
-      amount: rule.amount,
-      tag_id: rule.tagId ?? null,
-      time: rule.time,
-      frequency: rule.frequency,
-      start_date: rule.startDate,
-      next_date: rule.nextDate,
-      end_date: rule.endDate ?? null,
-    })
+  const recurringSync = entriesSync.then(() =>
+    syncChangedRows(
+      userId,
+      "budget_recurring",
+      previous.recurringRules,
+      snapshot.recurringRules,
+      (rule) => ({
+        id: rule.id,
+        user_id: userId,
+        source_entry_id: rule.sourceEntryId,
+        type: rule.type,
+        title: rule.title,
+        amount: rule.amount,
+        tag_id: rule.tagId ?? null,
+        time: rule.time,
+        frequency: rule.frequency,
+        start_date: rule.startDate,
+        next_date: rule.nextDate,
+        end_date: rule.endDate ?? null,
+      })
+    )
   );
-  await syncChangedRows(userId, "budget_tags", previous.tags, snapshot.tags, (tag) => ({
+  const tagsSync = syncChangedRows(userId, "budget_tags", previous.tags, snapshot.tags, (tag) => ({
     id: tag.id,
     user_id: userId,
     name: tag.name,
     color: tag.color,
     kind: tag.kind,
   }));
-  await syncChangedRows(
+  const descriptionsSync = syncChangedRows(
     userId,
     "budget_descriptions",
     previous.savedDescriptions,
@@ -210,6 +216,14 @@ export async function syncBudgetData(
       description_type: description.type,
     })
   );
+  const results = await Promise.allSettled([
+    currencySync,
+    recurringSync,
+    tagsSync,
+    descriptionsSync,
+  ]);
+  const failed = results.find((result) => result.status === "rejected");
+  if (failed?.status === "rejected") throw failed.reason;
 }
 
 export async function loadBudgetData(

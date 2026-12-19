@@ -1,5 +1,25 @@
 import { expect, test } from "@playwright/test";
 
+test("calculates an amount expression before saving a transaction", async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.clear());
+  await page.goto("/");
+  await page.getByRole("button", { name: "Continue without an account" }).click();
+
+  await page.getByRole("tab", { name: "Add" }).click();
+  await expect(page.getByRole("progressbar", { name: "Loading screen" })).toHaveCount(0);
+  await page.getByLabel("Amount").fill("2*(3+4)-1/2");
+  await expect(page.getByText("Result: $13.50")).toBeVisible();
+  await page.getByLabel("Amount").fill("12.50+7.50");
+  await expect(page.getByText("Result: $20.00")).toBeVisible();
+  await page.getByPlaceholder("e.g. Lunch with friends").fill("Math - e2e");
+  await page.getByRole("button", { name: "Add entry" }).click();
+
+  await page.getByRole("tab", { name: "Activity" }).click();
+  await page.getByRole("button", { name: "Actions for Math - e2e" }).click();
+  await page.getByRole("button", { name: "Edit transaction" }).click();
+  await expect(page.getByLabel("Amount")).toHaveValue("20");
+});
+
 test("guest can add, search, filter, edit, and delete transactions", async ({ page }) => {
   await page.addInitScript(() => window.localStorage.clear());
   await page.goto("/");

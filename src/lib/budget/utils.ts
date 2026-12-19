@@ -85,6 +85,95 @@ export const parseAmount = (s: string) => {
   return isFinite(v) ? v : NaN;
 };
 
+export const evaluateAmountExpression = (input: string) => {
+  const expression = input.replace(/[×xX]/g, "*").replace(/[÷]/g, "/");
+  let index = 0;
+
+  const skipSpaces = () => {
+    while (/\s/.test(expression[index] ?? "")) index += 1;
+  };
+  const invalid = (): never => {
+    throw new Error("Invalid amount expression.");
+  };
+
+  const parsePrimary = (): number => {
+    skipSpaces();
+    if (expression[index] === "(") {
+      index += 1;
+      const value = parseExpression();
+      skipSpaces();
+      if (expression[index] !== ")") return invalid();
+      index += 1;
+      return value;
+    }
+
+    const start = index;
+    while (/[0-9.,]/.test(expression[index] ?? "")) index += 1;
+    if (start === index) return invalid();
+
+    const raw = expression.slice(start, index);
+    let normalized = raw;
+    if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(raw)) {
+      normalized = raw.replace(/,/g, "");
+    } else if (raw.includes(",") && !raw.includes(".")) {
+      if (raw.indexOf(",") !== raw.lastIndexOf(",")) return invalid();
+      normalized = raw.replace(",", ".");
+    } else if (raw.includes(",")) {
+      return invalid();
+    }
+
+    const value = Number(normalized);
+    return Number.isFinite(value) ? value : invalid();
+  };
+
+  const parseUnary = (): number => {
+    skipSpaces();
+    if (expression[index] === "+") {
+      index += 1;
+      return parseUnary();
+    }
+    if (expression[index] === "-") {
+      index += 1;
+      return -parseUnary();
+    }
+    return parsePrimary();
+  };
+
+  const parseTerm = (): number => {
+    let value = parseUnary();
+    while (true) {
+      skipSpaces();
+      const operator = expression[index];
+      if (operator !== "*" && operator !== "/") return value;
+      index += 1;
+      const right = parseUnary();
+      if (operator === "/" && right === 0) return invalid();
+      value = operator === "*" ? value * right : value / right;
+    }
+  };
+
+  const parseExpression = (): number => {
+    let value = parseTerm();
+    while (true) {
+      skipSpaces();
+      const operator = expression[index];
+      if (operator !== "+" && operator !== "-") return value;
+      index += 1;
+      const right = parseTerm();
+      value = operator === "+" ? value + right : value - right;
+    }
+  };
+
+  if (!expression.trim()) return NaN;
+  try {
+    const value = parseExpression();
+    skipSpaces();
+    return index === expression.length && Number.isFinite(value) ? value : NaN;
+  } catch {
+    return NaN;
+  }
+};
+
 export const formatAmountInput = (input: string) => {
   const raw = input.replace(/[^\d.,]/g, "");
   const dot = raw.indexOf(".");

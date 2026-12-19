@@ -8,7 +8,7 @@ import {
   Entry,
   Palette,
   entryDate,
-  parseAmount,
+  evaluateAmountExpression,
   toDateStr,
   toTimeStr,
   sortSavedDescriptionsByUsage,
@@ -21,24 +21,10 @@ import { Chip, Hairline, PrimaryButton, TextButton } from "./ui";
 type Props = { editing: Entry | null; onDone: () => void };
 
 function formatAmountInput(input: string) {
-  const raw = input.replace(/[^\d.,]/g, "");
-  const dot = raw.indexOf(".");
-  const lastComma = raw.lastIndexOf(",");
-  const commaDecimal =
-    dot < 0 &&
-    lastComma >= 0 &&
-    raw.length - lastComma - 1 <= 2 &&
-    raw.length - lastComma - 1 > 0 &&
-    !/^(\d{1,3})(,\d{3})+$/.test(raw);
-  const decimalIndex = dot >= 0 ? dot : commaDecimal ? lastComma : -1;
-  const integer = raw
-    .slice(0, decimalIndex < 0 ? raw.length : decimalIndex)
-    .replace(/[,.]/g, "");
-  const fraction =
-    decimalIndex < 0 ? "" : raw.slice(decimalIndex + 1).replace(/[,.]/g, "");
-  const hasDecimal = decimalIndex >= 0;
-  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return `${grouped || (hasDecimal ? "0" : "")}${hasDecimal ? `.${fraction}` : ""}`;
+  return input
+    .replace(/[^\d.,+\-*/×÷xX()\s]/g, "")
+    .replace(/[×xX]/g, "*")
+    .replace(/[÷]/g, "/");
 }
 
 function EntryForm({ editing, onDone }: Props) {
@@ -51,6 +37,7 @@ function EntryForm({ editing, onDone }: Props) {
     entries,
     savedDescriptions,
     symbol,
+    money,
     colors: C,
     isDark,
   } = useBudget();
@@ -64,7 +51,7 @@ function EntryForm({ editing, onDone }: Props) {
           .join(" · ")
       : ""
   );
-  const [amount, setAmount] = useState(editing ? formatAmountInput(String(editing.amount)) : "");
+  const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
   const [date, setDate] = useState(editing ? entryDate(editing) : toDateStr(new Date()));
   const [time, setTime] = useState(
     editing ? editing.time ?? toTimeStr(new Date(editing.createdAt)) : toTimeStr(new Date())
@@ -82,10 +69,16 @@ function EntryForm({ editing, onDone }: Props) {
       ),
     [savedDescriptions, entries, type]
   );
-  const value = parseAmount(amount);
+  const evaluatedAmount = evaluateAmountExpression(amount);
+  const hasCalculation = /[+\-*/()]/.test(amount);
+  const value =
+    hasCalculation && Number.isFinite(evaluatedAmount)
+      ? Math.round((evaluatedAmount + Number.EPSILON) * 100) / 100
+      : evaluatedAmount;
   const amountValid = value > 0;
   // Only complain once something has been typed
-  const amountError = amount.length > 0 && !amountValid ? "Enter an amount above 0" : "";
+  const amountError =
+    amount.length > 0 && !amountValid ? "Enter a valid amount or calculation above 0" : "";
 
   const setNow = () => {
     const n = new Date();
@@ -148,7 +141,7 @@ function EntryForm({ editing, onDone }: Props) {
             placeholder="0.00"
             placeholderTextColor={C.textTertiary}
             keyboardAppearance={keyboard}
-            keyboardType="decimal-pad"
+            keyboardType="default"
             selectionColor={C.accent}
             value={amount}
             onChangeText={(text) => setAmount(formatAmountInput(text))}
@@ -156,6 +149,13 @@ function EntryForm({ editing, onDone }: Props) {
           />
         </View>
         <Hairline />
+        {hasCalculation && amountValid ? (
+          <Text style={s.amountHint} accessibilityLiveRegion="polite">
+            Result: {money(value)}
+          </Text>
+        ) : (
+          <Text style={s.amountHint}>Use +, −, ×, ÷, or parentheses to calculate.</Text>
+        )}
         {!!amountError && <Text style={s.error}>{amountError}</Text>}
       </View>
 
@@ -298,6 +298,7 @@ const makeStyles = (C: Palette) =>
       paddingHorizontal: 12,
     },
     symbol: { fontSize: 24, fontWeight: "500", color: C.textSecondary },
+    amountHint: { ...type.meta, color: C.textSecondary, marginTop: 6 },
     amountInput: {
       ...type.hero,
       flex: 1,

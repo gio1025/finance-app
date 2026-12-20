@@ -15,6 +15,14 @@ test("materializes recurring entries at their scheduled time", () => {
     nextDate: "2026-12-19",
   };
 
+  const beforeDate = materializeDueEntries(
+    [rule],
+    [],
+    new Date(2026, 11, 18, 23, 59, 59)
+  );
+  expect(beforeDate.entries).toHaveLength(0);
+  expect(beforeDate.rules[0].nextDate).toBe("2026-12-19");
+
   const beforeSchedule = materializeDueEntries(
     [rule],
     [],
@@ -31,4 +39,12 @@ test("materializes recurring entries at their scheduled time", () => {
   expect(atSchedule.entries).toHaveLength(1);
   expect(atSchedule.entries[0].date).toBe("2026-12-19");
   expect(atSchedule.entries[0].createdAt).toBe(new Date(2026, 11, 19, 13, 0).getTime());
+
+  const afterSchedule = materializeDueEntries(
+    [rule],
+    [],
+    new Date(2026, 11, 19, 13, 0, 1)
+  );
+  expect(afterSchedule.entries).toHaveLength(1);
+  expect(afterSchedule.entries[0].createdAt).toBe(new Date(2026, 11, 19, 13, 0).getTime());
 });

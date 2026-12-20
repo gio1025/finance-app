@@ -43,9 +43,10 @@ test("guest can add, search, filter, edit, and delete transactions", async ({ pa
 
   const search = page.getByLabel("Search descriptions");
   await search.fill("Salary - e2e");
+  await search.press("Enter");
   await expect(page.getByRole("button", { name: "Actions for Salary - e2e" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Actions for Lunch - e2e" })).toHaveCount(0);
-  await search.clear();
+  await page.getByLabel("Clear description search").click();
 
   await page.getByRole("button", { name: /^Advanced filters/ }).click();
   await page.getByRole("button", { name: "Transaction type: All types" }).click();

@@ -1,4 +1,4 @@
-import type { Entry, RecurringFrequency, RecurringRule } from "./budget";
+import type { Entry, RecurringFrequency, RecurringRule } from "./budget/types";
 
 const dateString = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
@@ -43,23 +43,27 @@ export function firstRecurringDate(startDate: string, frequency: RecurringFreque
 export function materializeDueEntries(
   rules: RecurringRule[],
   entries: Entry[],
-  today: string
+  now: Date
 ) {
+  const nowTimestamp = now.getTime();
   const existingIds = new Set(entries.map((entry) => entry.id));
   const addedEntries: Entry[] = [];
   let rulesChanged = false;
   const updatedRules = rules.map((rule) => {
     let nextDate = rule.nextDate;
-    while (nextDate <= today && (!rule.endDate || nextDate <= rule.endDate)) {
+    let scheduledAt = new Date(`${nextDate}T${rule.time || "00:00"}:00`).getTime();
+    while (
+      scheduledAt <= nowTimestamp &&
+      (!rule.endDate || nextDate <= rule.endDate)
+    ) {
       const id = `recurring-${rule.id}-${nextDate}`;
       if (!existingIds.has(id)) {
-        const createdAt = new Date(`${nextDate}T${rule.time || "00:00"}:00`).getTime();
         addedEntries.push({
           id,
           type: rule.type,
           title: rule.title,
           amount: rule.amount,
-          createdAt,
+          createdAt: scheduledAt,
           date: nextDate,
           time: rule.time,
           tagId: rule.tagId,
@@ -68,6 +72,7 @@ export function materializeDueEntries(
         existingIds.add(id);
       }
       nextDate = nextRecurringDate(rule, nextDate);
+      scheduledAt = new Date(`${nextDate}T${rule.time || "00:00"}:00`).getTime();
     }
     if (nextDate !== rule.nextDate) rulesChanged = true;
     return nextDate === rule.nextDate ? rule : { ...rule, nextDate };

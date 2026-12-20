@@ -1,6 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
-import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  Animated,
+  Pressable,
+  StyleSheet,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
 import { Palette, useBudget } from "./budget";
 import { DEFAULT_PIN_LENGTH } from "./lock";
 
@@ -35,7 +42,10 @@ export default function PinPad({
   footer,
 }: Props) {
   const { colors: C } = useBudget();
-  const s = useMemo(() => makeStyles(C), [C]);
+  const { height } = useWindowDimensions();
+  const compact = height < 900;
+  const keySize = height < 680 ? 52 : compact ? 60 : 76;
+  const s = useMemo(() => makeStyles(C, keySize, compact), [C, keySize, compact]);
   const [pin, setPin] = useState("");
   const shake = useRef(new Animated.Value(0));
 
@@ -77,7 +87,7 @@ export default function PinPad({
         ))}
       </Animated.View>
 
-      <Text style={s.error} accessibilityLiveRegion="polite">
+      <Text style={[s.error, !error && s.emptyError]} accessibilityLiveRegion="polite">
         {error ?? ""}
       </Text>
 
@@ -135,36 +145,56 @@ export default function PinPad({
   );
 }
 
-const SIZE = 76;
-
-const makeStyles = (C: Palette) =>
+const makeStyles = (C: Palette, keySize: number, compact: boolean) =>
   StyleSheet.create({
     wrap: { alignItems: "center", width: "100%" },
-    title: { fontSize: 26, fontWeight: "800", color: C.ink, letterSpacing: -0.5 },
-    subtitle: { fontSize: 16, color: C.muted, marginTop: 6, textAlign: "center" },
-    dots: { flexDirection: "row", gap: 18, marginTop: 28 },
+    title: {
+      fontSize: compact ? 22 : 26,
+      fontWeight: "800",
+      color: C.ink,
+      letterSpacing: -0.5,
+    },
+    subtitle: {
+      fontSize: compact ? 14 : 16,
+      color: C.muted,
+      marginTop: compact ? 4 : 6,
+      textAlign: "center",
+    },
+    dots: {
+      flexDirection: "row",
+      gap: compact ? 14 : 18,
+      marginTop: compact ? 18 : 28,
+    },
     dot: {
-      width: 16,
-      height: 16,
-      borderRadius: 8,
+      width: compact ? 14 : 16,
+      height: compact ? 14 : 16,
+      borderRadius: compact ? 7 : 8,
       borderWidth: 2,
       borderColor: C.ink,
     },
     dotFilled: { backgroundColor: C.ink },
     error: {
-      minHeight: 22,
-      marginTop: 14,
-      fontSize: 14,
+      minHeight: compact ? 18 : 22,
+      marginTop: compact ? 8 : 14,
+      fontSize: compact ? 12 : 14,
       fontWeight: "600",
       color: C.expense,
       textAlign: "center",
     },
-    pad: { marginTop: 18, gap: 14 },
-    row: { flexDirection: "row", gap: 22, justifyContent: "center" },
+    emptyError: { minHeight: 0, marginTop: compact ? 4 : 6 },
+    pad: {
+      marginTop: compact ? 12 : 18,
+      gap: compact ? 10 : 14,
+    },
+    row: {
+      flexDirection: "row",
+      gap: compact ? 16 : 22,
+      justifyContent: "center",
+    },
     key: {
-      width: SIZE,
-      height: SIZE,
-      borderRadius: SIZE / 2,
+      width: keySize,
+      height: keySize,
+      borderRadius: keySize / 2,
       backgroundColor: C.card,
       borderWidth: 1,
       borderColor: C.line,
@@ -173,11 +203,16 @@ const makeStyles = (C: Palette) =>
     },
     disabledKey: { opacity: 0.55 },
     keyPlain: {
-      width: SIZE,
-      height: SIZE,
+      width: keySize,
+      height: keySize,
       alignItems: "center",
       justifyContent: "center",
     },
-    spacer: { width: SIZE, height: SIZE },
-    keyText: { fontSize: 28, fontWeight: "600", color: C.ink, fontVariant: ["tabular-nums"] },
+    spacer: { width: keySize, height: keySize },
+    keyText: {
+      fontSize: compact ? 24 : 28,
+      fontWeight: "600",
+      color: C.ink,
+      fontVariant: ["tabular-nums"],
+    },
   });

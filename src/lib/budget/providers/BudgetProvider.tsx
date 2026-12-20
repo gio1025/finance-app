@@ -177,7 +177,7 @@ export function BudgetProvider({
         const caughtUp = materializeDueEntries(
           snapshot.recurringRules ?? [],
           snapshot.entries,
-          entryDate({ createdAt: Date.now() } as Entry)
+          new Date()
         );
         setEntries(
           caughtUp.entries.map((entry) => ({
@@ -261,7 +261,7 @@ export function BudgetProvider({
   }, [entries, recurringRules, tags, savedDescriptions, currency, loaded, remoteReady, userId, queueSync]);
 
   const processDueRecurrences = useCallback(() => {
-    const result = materializeDueEntries(recurringRules, entries, entryDate({ createdAt: Date.now() } as Entry));
+    const result = materializeDueEntries(recurringRules, entries, new Date());
     if (result.entriesChanged) setEntries(result.entries);
     if (result.rulesChanged) setRecurringRules(result.rules);
   }, [recurringRules, entries]);
@@ -278,16 +278,22 @@ export function BudgetProvider({
       (rule) => !rule.endDate || rule.nextDate <= rule.endDate
     );
     const nextDue = activeRules.reduce(
-      (earliest, rule) => Math.min(earliest, new Date(`${rule.nextDate}T00:00:00`).getTime()),
+      (earliest, rule) =>
+        Math.min(
+          earliest,
+          new Date(`${rule.nextDate}T${rule.time || "00:00"}:00`).getTime()
+        ),
       Number.POSITIVE_INFINITY
     );
-    const timeout =
-      activeRules.length > 0
-        ? setTimeout(
-            processDueRecurrences,
-            Math.max(1000, Math.min(nextDue - Date.now(), 24 * 60 * 60 * 1000))
-          )
-        : null;
+    let timeout: ReturnType<typeof setTimeout> | null = null;
+    const scheduleNextCheck = () => {
+      const delay = Math.max(1000, Math.min(nextDue - Date.now(), 24 * 60 * 60 * 1000));
+      timeout = setTimeout(() => {
+        if (nextDue <= Date.now()) processDueRecurrences();
+        else scheduleNextCheck();
+      }, delay);
+    };
+    if (activeRules.length > 0) scheduleNextCheck();
     return () => {
       subscription.remove();
       if (timeout) clearTimeout(timeout);

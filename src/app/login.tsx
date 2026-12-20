@@ -2,7 +2,14 @@ import { Ionicons } from "@expo/vector-icons";
 import { useRouter } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ElementRef } from "react";
-import { Pressable, StyleSheet, Switch, Text, TextInput, View } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Switch,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { useAuth } from "../lib/auth/AuthContext";
 import { authErrorCode, authErrorMessage } from "../lib/auth/types";
 import { AuthScreen, ErrorBanner, Field, PrimaryButton } from "../lib/auth/ui";
@@ -106,7 +113,8 @@ export default function Login() {
       }
       if (e.code === "session-expired" || e.code === "removed") {
         setShowPasswordForm(true);
-        setQuickError(e.message);
+        setQuickError("");
+        setFormError(e.message);
         return;
       }
       // Wrong passcode or lockout: refresh lockout state and show the message.
@@ -134,7 +142,8 @@ export default function Login() {
       }
       if (e.code === "session-expired" || e.code === "removed") {
         setShowPasswordForm(true);
-        setQuickError(e.message);
+        setQuickError("");
+        setFormError(e.message);
         return;
       }
       setQuickError(e.message);
@@ -160,7 +169,11 @@ export default function Login() {
     }
   };
   return (
-    <AuthScreen title="Welcome back" subtitle="Log in to sync your budget, or continue without an account.">
+    <AuthScreen
+      title="Welcome back"
+      subtitle="Log in to sync your budget, or continue without an account."
+      compact={!showPasswordForm}
+    >
       {showPasswordForm ? (
         <>
           {!!formError && <ErrorBanner message={formError} />}
@@ -263,49 +276,61 @@ export default function Login() {
         </>
       ) : (
         <>
-          <View style={s.quickCard}>
+          <View style={[s.quickCard, s.quickCardCompact]}>
             <Text style={s.quickCardTitle}>Quick sign-in</Text>
-            <Text style={s.quickCardSub}>Sign in as {quickEmail}</Text>
+            <Text style={[s.quickCardSub, s.quickCardSubCompact]}>
+              Sign in as {quickEmail}
+            </Text>
             <LockScreen
-              email={quickEmail}
               onVerify={handleQuickLoginVerify}
               onBiometric={handleQuickLoginBiometric}
               biometricEnabled={biometricsEnabled}
               biometricAvailable={biometricAvailable}
               error={quickError}
               lockedOutUntil={lockedOutUntil}
+              verifying={loading}
             />
-            <View style={s.quickCardFooter}>
-              <Pressable
-                onPress={() => setShowPasswordForm(true)}
-                hitSlop={10}
-                accessibilityRole="button"
-              >
-                <Text style={s.quickCardLink}>Use password instead</Text>
-              </Pressable>
-            </View>
+            {!loading && (
+              <View style={[s.quickCardFooter, s.quickCardFooterCompact]}>
+                <Pressable
+                  onPress={() => setShowPasswordForm(true)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                >
+                  <Text style={s.quickCardLink}>Use password instead</Text>
+                </Pressable>
+              </View>
+            )}
           </View>
         </>
       )}
 
-      <View style={s.guestSection}>
-        <Pressable
-          style={[s.guestButton, loading && { opacity: 0.6 }]}
-          onPress={enterAsGuest}
-          disabled={loading || enteringGuestMode}
-          accessibilityRole="button"
-        >
-          <Text style={s.guestButtonText}>Continue without an account</Text>
-        </Pressable>
-        <Text style={s.guestNote}>Guest budgets are temporary and are not saved.</Text>
-      </View>
+      {showPasswordForm && (
+        <>
+          <View style={s.guestSection}>
+            <Pressable
+              style={[s.guestButton, loading && { opacity: 0.6 }]}
+              onPress={enterAsGuest}
+              disabled={loading || enteringGuestMode}
+              accessibilityRole="button"
+            >
+              <Text style={s.guestButtonText}>Continue without an account</Text>
+            </Pressable>
+            <Text style={s.guestNote}>Guest budgets are temporary and are not saved.</Text>
+          </View>
 
-      <View style={s.switchRow}>
-        <Text style={s.muted}>New here?</Text>
-        <Pressable onPress={() => router.push("/sign-up")} hitSlop={10} accessibilityRole="button">
-          <Text style={s.link}>Create an account</Text>
-        </Pressable>
-      </View>
+          <View style={s.switchRow}>
+            <Text style={s.muted}>New here?</Text>
+            <Pressable
+              onPress={() => router.push("/sign-up")}
+              hitSlop={10}
+              accessibilityRole="button"
+            >
+              <Text style={s.link}>Create an account</Text>
+            </Pressable>
+          </View>
+        </>
+      )}
     </AuthScreen>
   );
 }
@@ -340,6 +365,7 @@ const makeStyles = (C: Palette) =>
       padding: 20,
       marginBottom: 16,
     },
+    quickCardCompact: { padding: 16, marginBottom: 0 },
     quickCardTitle: {
       fontSize: 18,
       fontWeight: "800",
@@ -353,12 +379,14 @@ const makeStyles = (C: Palette) =>
       textAlign: "center",
       marginBottom: 16,
     },
+    quickCardSubCompact: { marginBottom: 10 },
     quickCardFooter: {
       marginTop: 16,
       borderTopWidth: 1,
       borderTopColor: C.line,
       paddingTop: 12,
     },
+    quickCardFooterCompact: { marginTop: 12, paddingTop: 10 },
     quickCardLink: {
       fontSize: 15,
       fontWeight: "600",

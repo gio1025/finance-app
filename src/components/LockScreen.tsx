@@ -1,34 +1,38 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ScrollView, Pressable, StyleSheet, Text, View } from "react-native";
+import {
+  ActivityIndicator,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { SafeAreaView } from "react-native-safe-area-context";
 import PinPad from "../lib/PinPad";
 import { Palette, useBudget } from "../lib/budget";
 
 type Props = {
-  email: string;
   onVerify: (passcode: string) => Promise<void>;
   onBiometric: () => Promise<void>;
   biometricEnabled: boolean;
   biometricAvailable: boolean;
   error: string;
   lockedOutUntil: number;
+  verifying: boolean;
 };
 
 export default function QuickLoginLockScreen({
-  email,
   onVerify,
   onBiometric,
   biometricEnabled,
   biometricAvailable,
   error,
   lockedOutUntil,
+  verifying,
 }: Props) {
   const { colors: C } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
-  const [showPasscode, setShowPasscode] = useState(false);
   const [biometricBusy, setBiometricBusy] = useState(false);
-  const [success, setSuccess] = useState(false);
   const biometricInFlight = useRef(false);
   const [now, setNow] = useState(0);
 
@@ -72,7 +76,6 @@ export default function QuickLoginLockScreen({
   }, [biometricEnabled, biometricAvailable, handleBiometric]);
 
   const handleComplete = async (passcode: string) => {
-    setSuccess(true);
     try {
       await onVerify(passcode);
     } catch {
@@ -83,19 +86,12 @@ export default function QuickLoginLockScreen({
   const shownError = remaining > 0 ? `Too many attempts. Try again in ${remaining}s.` : error;
 
   return (
-    <SafeAreaView style={s.cover} edges={["top", "left", "right"]} accessibilityViewIsModal>
+    <View style={s.cover}>
       <ScrollView
         contentContainerStyle={s.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
         <View style={s.center}>
-          <View style={s.iconCircle}>
-            <Ionicons name="lock-closed" size={30} color={C.onAccent} />
-          </View>
-          <Text style={s.appName}>KuriPot</Text>
-          <Text style={s.welcome}>
-            Sign in as <Text style={s.welcomeEmail}>{email}</Text>
-          </Text>
           {disabled && (
             <View style={s.lockoutBanner}>
               <Ionicons name="alert-circle-outline" size={18} color={C.negative} />
@@ -104,21 +100,13 @@ export default function QuickLoginLockScreen({
               </Text>
             </View>
           )}
-          {!disabled && shownError && (
+          {!disabled && shownError ? (
             <View style={s.errorBanner}>
               <Ionicons name="alert-circle-outline" size={18} color={C.expense} />
               <Text style={s.errorText}>{shownError}</Text>
             </View>
-          )}
-          {success && (
-            <View style={s.successWrap}>
-              <View style={s.successIcon}>
-                <Ionicons name="checkmark-circle" size={64} color={C.income} />
-              </View>
-              <Text style={s.successTitle}>Welcome back</Text>
-            </View>
-          )}
-          {!showPasscode && biometricEnabled && biometricAvailable && !disabled && (
+          ) : null}
+          {biometricEnabled && biometricAvailable && !disabled && !verifying && (
             <Pressable
               style={[s.biometricButton, biometricBusy && s.biometricButtonBusy]}
               onPress={handleBiometric}
@@ -137,44 +125,42 @@ export default function QuickLoginLockScreen({
               </Text>
             </Pressable>
           )}
-          {!showPasscode && !disabled && (
-            <Pressable
-              style={s.passcodeButton}
-              onPress={() => setShowPasscode(true)}
-              accessibilityRole="button"
-              accessibilityLabel="Enter passcode"
+          {!disabled && (verifying || biometricBusy) && (
+            <View
+              style={s.verifyingWrap}
+              accessibilityRole="progressbar"
+              accessibilityLabel={verifying ? "Signing in" : "Verifying biometrics"}
             >
-              <Ionicons name="lock-closed" size={20} color={C.ink} />
-              <Text style={s.passcodeButtonText}>Enter passcode</Text>
-            </Pressable>
+              <ActivityIndicator size="large" color={C.accent} />
+              <Text style={s.verifyingText}>
+                {verifying ? "Signing in…" : "Verifying biometrics…"}
+              </Text>
+            </View>
           )}
-          {showPasscode && !disabled && (
-            <>
-              <PinPad
-                title="Enter your passcode"
-                subtitle="4 digits"
-                error={shownError}
-                disabled={disabled}
-                biometricDisabled={biometricBusy}
-                pinLength={4}
-                onComplete={handleComplete}
-              />
-            </>
+          {!disabled && !verifying && !biometricBusy && (
+            <PinPad
+              title="Enter your passcode"
+              subtitle="4 digits"
+              error={shownError}
+              disabled={disabled}
+              biometricDisabled={biometricBusy}
+              pinLength={4}
+              onComplete={handleComplete}
+            />
           )}
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
 
 const makeStyles = (C: Palette) =>
   StyleSheet.create({
-    cover: { backgroundColor: C.bg, zIndex: 100, elevation: 100 },
+    cover: { backgroundColor: "transparent" },
     scrollContent: {
-      paddingHorizontal: 20,
-      paddingVertical: 16,
+      paddingHorizontal: 10,
+      paddingVertical: 8,
       alignItems: "center",
-      minHeight: "100%",
       justifyContent: "center",
       gap: 10,
     },
@@ -184,27 +170,6 @@ const makeStyles = (C: Palette) =>
       maxWidth: 280,
       gap: 10,
     },
-    iconCircle: {
-      width: 60,
-      height: 60,
-      borderRadius: 30,
-      backgroundColor: C.accent,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    appName: {
-      fontSize: 20,
-      fontWeight: "800",
-      color: C.ink,
-      letterSpacing: -0.5,
-      textAlign: "center",
-    },
-    welcome: {
-      fontSize: 16,
-      color: C.textSecondary,
-      textAlign: "center",
-    },
-    welcomeEmail: { fontWeight: "700", color: C.ink },
     lockoutBanner: {
       flexDirection: "row",
       alignItems: "center",
@@ -260,19 +225,6 @@ const makeStyles = (C: Palette) =>
     },
     biometricButtonBusyText: { color: C.onAccent },
     biometricLoader: {},
-    passcodeButton: {
-      flexDirection: "row",
-      alignItems: "center",
-      justifyContent: "center",
-      gap: 8,
-      minHeight: 48,
-      borderRadius: 12,
-      borderWidth: 1,
-      borderColor: C.line,
-      backgroundColor: C.card,
-      width: "100%",
-    },
-    passcodeButtonText: { fontSize: 15, fontWeight: "700", color: C.ink },
     forgot: { padding: 6 },
     forgotText: {
       fontSize: 14,
@@ -280,23 +232,11 @@ const makeStyles = (C: Palette) =>
       color: C.muted,
       textDecorationLine: "underline",
     },
-    successWrap: {
-      alignItems: "center",
-      gap: 12,
-      paddingTop: 10,
-    },
-    successIcon: {
-      width: 96,
-      height: 96,
-      borderRadius: 48,
-      backgroundColor: C.incomeSoft ?? C.income,
+    verifyingWrap: {
       alignItems: "center",
       justifyContent: "center",
+      gap: 14,
+      minHeight: 180,
     },
-    successTitle: {
-      fontSize: 18,
-      fontWeight: "800",
-      color: C.ink,
-      textAlign: "center",
-    },
+    verifyingText: { fontSize: 16, fontWeight: "600", color: C.muted },
   });

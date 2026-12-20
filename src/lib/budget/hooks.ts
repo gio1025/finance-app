@@ -2,7 +2,7 @@ import { useMemo, useCallback, useState, useEffect, useRef } from "react";
 import type { Entry, RecurringRule, Tag, SavedDescription, BudgetSnapshot } from "./types";
 import { useBudget } from "./providers/BudgetProvider";
 import { LIGHT, DARK } from "./colors";
-import { calculateTotals, sortEntries, sortSavedDescriptionsByUsage, entryDate, toDateStr } from "./utils";
+import { calculateTotals, sortEntries, sortSavedDescriptionsByUsage, entryDate } from "./utils";
 import { materializeDueEntries } from "./recurrence";
 import { isSupabaseConfigured } from "../supabase";
 import { loadBudgetData, syncBudgetData } from "../budgetData";
@@ -218,7 +218,7 @@ export function useRecurrenceProcessor(
   setRecurringRules: React.Dispatch<React.SetStateAction<RecurringRule[]>>
 ) {
   const processDueRecurrences = useCallback(() => {
-    const result = materializeDueEntries(recurringRules, entries, toDateStr(new Date()));
+    const result = materializeDueEntries(recurringRules, entries, new Date());
     if (result.entriesChanged) setEntries(result.entries);
     if (result.rulesChanged) setRecurringRules(result.rules);
   }, [recurringRules, entries, setEntries, setRecurringRules]);

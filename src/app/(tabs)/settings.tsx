@@ -496,12 +496,6 @@ export default function Settings() {
     }
   };
 
-  const handleLogout = async () => {
-    // Keeps quick login enabled: the session is cleared locally only, so the
-    // passcode still works on the next app start.
-    await signOut();
-  };
-
   const handleLogoutForgetDevice = async () => {
     // Forget this device first so the logout interception is off, then revoke
     // the session on the server.
@@ -689,19 +683,6 @@ export default function Settings() {
                     />
                   </Pressable>
                 )}
-                <Pressable
-                  style={s.manageRow}
-                  onPress={handleLogout}
-                  accessibilityRole="button"
-                >
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.cardTitle}>Log out</Text>
-                    <Text style={s.note}>
-                      Sign out of your account. Quick login keeps working on this device.
-                    </Text>
-                  </View>
-                  <Ionicons name="log-out-outline" size={19} color={C.ink} />
-                </Pressable>
                 <Pressable
                   style={[s.manageRow, s.dangerBtn]}
                   onPress={handleLogoutForgetDevice}

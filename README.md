@@ -88,6 +88,16 @@ The web build can be hosted on [Cloudflare Pages](https://pages.cloudflare.com/)
 After your Cloudflare Pages project is created:
 1. In the **Supabase Dashboard**, go to **Authentication** > **URL Configuration**.
 2. Set the **Site URL** to `https://<your-project>.pages.dev` (or your custom domain).
+
+## Dev versioning
+
+Ordinary pushes to `dev` do not change the app version. To prepare a release, run **Bump dev app version** from GitHub Actions on the `dev` branch and select the increment:
+
+- **Patch** for bug fixes (for example, `1.0.1` to `1.0.2`)
+- **Minor** for backward-compatible features (for example, `1.0.1` to `1.1.0`)
+- **Major** for breaking changes (for example, `1.0.1` to `2.0.0`)
+
+The workflow updates `app.json`, `package.json`, and `package-lock.json`, then commits the version change to `dev`. The About page displays the Expo app version without a branch or commit suffix.
 3. Add `https://<your-project>.pages.dev/auth/callback` and `https://<your-project>.pages.dev/update-password` to **Redirect URLs**.
 
 ## Get a fresh project

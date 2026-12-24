@@ -2,7 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Href } from "expo-router";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export const NAV_ITEMS = ["index", "transactions", "add", "settings"] as const;
+export const NAV_ITEMS = ["index", "transactions", "add", "savings", "settings"] as const;
 export type NavItem = (typeof NAV_ITEMS)[number];
 const NAV_ORDER_KEY = "kuripot-navigation-order-v1";
 
@@ -10,12 +10,42 @@ export function getNavigationHref(item: NavItem): Href {
   return item === "index" ? "/(tabs)" : `/(tabs)/${item}`;
 }
 
+function parseNavigationOrder(value: unknown): NavItem[] | null {
+  if (!Array.isArray(value)) return null;
+  const previousItems = ["index", "transactions", "add", "settings"] as const;
+  if (
+    value.length === previousItems.length &&
+    previousItems.every((item) => value.includes(item)) &&
+    value.every(
+      (item: unknown) =>
+        typeof item === "string" && previousItems.some((previous) => previous === item)
+    )
+  ) {
+    const oldOrder = value as (typeof previousItems)[number][];
+    const settingsIndex = oldOrder.indexOf("settings");
+    const next: NavItem[] = [...oldOrder];
+    next.splice(settingsIndex < 0 ? next.length : settingsIndex, 0, "savings");
+    return next;
+  }
+  if (
+    value.length === NAV_ITEMS.length &&
+    NAV_ITEMS.every((item) => value.includes(item)) &&
+    value.every(
+      (item: unknown) => typeof item === "string" && NAV_ITEMS.some((navItem) => navItem === item)
+    )
+  ) {
+    return value as NavItem[];
+  }
+  return null;
+}
+
 export async function getFirstNavigationItem(): Promise<NavItem> {
   try {
     const saved = await AsyncStorage.getItem(NAV_ORDER_KEY);
     if (saved) {
       const parsed: unknown = JSON.parse(saved);
-      if (isNavOrder(parsed)) return parsed[0];
+      const order = parseNavigationOrder(parsed);
+      if (order) return order[0];
     }
   } catch (error) {
     console.warn("Unable to load navigation order for the landing screen.", error);
@@ -30,14 +60,6 @@ type Value = {
 
 const NavigationPreferencesContext = createContext<Value | null>(null);
 
-function isNavOrder(value: unknown): value is NavItem[] {
-  return (
-    Array.isArray(value) &&
-    value.length === NAV_ITEMS.length &&
-    NAV_ITEMS.every((item) => value.includes(item))
-  );
-}
-
 export function NavigationPreferencesProvider({ children }: { children: ReactNode }) {
   const [order, setOrder] = useState<NavItem[]>([...NAV_ITEMS]);
 
@@ -47,7 +69,8 @@ export function NavigationPreferencesProvider({ children }: { children: ReactNod
       .then((saved) => {
         if (!active || !saved) return;
         const parsed: unknown = JSON.parse(saved);
-        if (isNavOrder(parsed)) setOrder(parsed);
+        const nextOrder = parseNavigationOrder(parsed);
+        if (nextOrder) setOrder(nextOrder);
         else console.warn("Ignoring invalid saved navigation order.");
       })
       .catch((error: unknown) => console.warn("Unable to load navigation order.", error));

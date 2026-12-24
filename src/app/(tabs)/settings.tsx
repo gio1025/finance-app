@@ -1,4 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
+import * as DocumentPicker from "expo-document-picker";
+import { File as ExpoFile } from "expo-file-system";
 import { useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -63,8 +65,9 @@ const THEMES = [
 ] as const;
 const NAV_LABELS: Record<NavItem, string> = {
   index: "Home",
-  transactions: "Activity",
+  transactions: "Transactions",
   add: "Add transaction",
+  savings: "Savings",
   settings: "Settings",
 };
 const QUICK_LOGIN_SETUP_STEPS = [
@@ -131,7 +134,6 @@ export default function Settings() {
   const [quickLoginEnableBiometric, setQuickLoginEnableBiometric] = useState(false);
   const [quickLoginError, setQuickLoginError] = useState("");
   const [quickLoginLoading, setQuickLoginLoading] = useState(false);
-  const [quickLoginEmail, setQuickLoginEmail] = useState("");
   const [quickLoginEnabled, setQuickLoginEnabled] = useState(false);
   const [quickLoginStateLoaded, setQuickLoginStateLoaded] = useState(false);
   const [quickLoginStateError, setQuickLoginStateError] = useState("");
@@ -301,6 +303,36 @@ export default function Settings() {
     }
   };
 
+  const handlePickImportFile = async () => {
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: "application/json",
+        copyToCacheDirectory: true,
+      });
+      if (result.canceled) return;
+
+      const asset = result.assets[0];
+      if (!asset.name.toLowerCase().endsWith(".json")) {
+        setImportError("Choose a JSON file.");
+        return;
+      }
+
+      const json =
+        Platform.OS === "web"
+          ? await asset.file?.text()
+          : await new ExpoFile(asset.uri).text();
+      if (json === undefined) {
+        throw new Error("Couldn't read the selected file.");
+      }
+
+      setImportJson(json);
+      setImportError("");
+    } catch (error) {
+      console.warn("Unable to read selected budget file.", error);
+      setImportError("Couldn't read the selected file. Choose a valid JSON file and try again.");
+    }
+  };
+
   const loadQuickLoginState = useCallback(async () => {
     try {
       const [state, bioAvailable] = await Promise.all([
@@ -308,13 +340,11 @@ export default function Settings() {
         hasBiometrics(),
       ]);
       setQuickLoginStateError("");
-      setQuickLoginEmail(state?.email ?? "");
       setQuickLoginEnabled(Boolean(state?.email && state.refreshToken));
       setQuickLoginBiometricsEnabled(Boolean(state?.biometricsEnabled));
       setQuickLoginBiometricAvailable(bioAvailable);
     } catch (error) {
       console.warn("Unable to load quick login settings.", error);
-      setQuickLoginEmail("");
       setQuickLoginEnabled(false);
       setQuickLoginBiometricsEnabled(false);
       setQuickLoginBiometricAvailable(false);
@@ -526,7 +556,6 @@ export default function Settings() {
       >
         <PageHeader
           title="Settings"
-          subtitle="Manage your account, data, and app preferences."
           style={s.pageHeader}
         />
         <AccountCard />
@@ -591,7 +620,7 @@ export default function Settings() {
           >
             <View style={{ flex: 1 }}>
               <Text style={s.cardTitle}>Import data</Text>
-              <Text style={s.note}>Paste budget JSON to replace all data.</Text>
+              <Text style={s.note}>Choose a JSON file or paste budget JSON to replace all data.</Text>
             </View>
             <Ionicons name="arrow-down-circle-outline" size={20} color={C.muted} />
           </Pressable>
@@ -643,13 +672,6 @@ export default function Settings() {
               </Pressable>
             ) : quickLoginEnabled ? (
               <>
-                <View style={s.manageRow}>
-                  <View style={{ flex: 1 }}>
-                    <Text style={s.cardTitle}>Signed in as</Text>
-                    <Text style={s.note}>{quickLoginEmail}</Text>
-                  </View>
-                  <Ionicons name="at" size={20} color={C.muted} />
-                </View>
                 <Pressable
                   style={s.manageRow}
                   onPress={handleChangePin}
@@ -943,13 +965,20 @@ export default function Settings() {
               setImportError("");
             }}
           >
-            <Pressable style={[s.descriptionSheet, desktop && s.desktopModalSheet]} onPress={() => {}}>
+            <Pressable
+              style={[
+                s.descriptionSheet,
+                !desktop && s.importMobileSheet,
+                desktop && s.desktopModalSheet,
+              ]}
+              onPress={() => {}}
+            >
               <View style={s.grabber} />
               <View style={s.sheetHead}>
                 <View style={{ flex: 1 }}>
                   <Text style={s.sheetTitle}>Import data</Text>
-                  <Text style={s.descriptionSubtitle}>
-                    Paste a previously exported budget JSON to replace all data.
+                  <Text style={s.importSubtitle}>
+                    Choose a JSON file or paste previously exported budget JSON to replace all data.
                   </Text>
                 </View>
                 <Pressable
@@ -969,11 +998,26 @@ export default function Settings() {
                   <Text style={s.importErrorText}>{importError}</Text>
                 </View>
               )}
+              <Pressable
+                style={({ pressed }) => [
+                  s.importFileButton,
+                  pressed && s.importFileButtonPressed,
+                ]}
+                onPress={() => void handlePickImportFile()}
+                accessibilityRole="button"
+                accessibilityHint="Select a previously exported JSON file."
+              >
+                <View style={{ flex: 1 }}>
+                  <Text style={s.cardTitle}>Choose JSON file</Text>
+                  <Text style={s.note}>Select a previously exported budget file.</Text>
+                </View>
+                <Ionicons name="document-text-outline" size={20} color={C.muted} />
+              </Pressable>
               <TextInput
                 style={s.importInput}
                 value={importJson}
                 onChangeText={setImportJson}
-                placeholder="Paste budget JSON here..."
+                placeholder="Or paste budget JSON here..."
                 placeholderTextColor={C.muted}
                 keyboardAppearance={isDark ? "dark" : "light"}
                 multiline
@@ -984,7 +1028,7 @@ export default function Settings() {
                 returnKeyType="done"
                 accessibilityLabel="Import JSON"
               />
-              <View style={s.descriptionActions}>
+              <View style={[s.descriptionActions, s.importActions]}>
                 <Pressable
                   style={s.descriptionCancel}
                   onPress={() => {
@@ -1518,18 +1562,6 @@ export default function Settings() {
                     <Text style={s.doneSub}>
                       Sign in with your passcode or biometrics instead of your email and password.
                     </Text>
-                    <View style={s.doneCard}>
-                      <View style={s.doneCardRow}>
-                        <View style={s.doneCardIcon}>
-                          <Ionicons name="person" size={20} color={C.accent} />
-                        </View>
-                        <View style={{ flex: 1 }}>
-                          <Text style={s.doneCardLabel}>Signed in as</Text>
-                          <Text style={s.doneCardValue}>{quickLoginEmail}</Text>
-                        </View>
-                        <Ionicons name="create-outline" size={18} color={C.muted} />
-                      </View>
-                    </View>
                     <View style={s.doneActions}>
                       <Pressable
                         style={[s.manageRow, s.quickLoginManageRow]}
@@ -2267,6 +2299,28 @@ const makeStyles = (C: Palette) => {
       borderColor: C.line,
       paddingBottom: space.xl,
     },
+    importMobileSheet: { height: "82%", paddingBottom: space.md },
+    importSubtitle: {
+      marginTop: space.xs,
+      fontSize: 14,
+      lineHeight: 20,
+      color: C.textSecondary,
+    },
+    importFileButton: {
+      minHeight: 68,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: space.md,
+      marginHorizontal: space.xl,
+      marginBottom: space.md,
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+      borderRadius: 16,
+      borderWidth: 1,
+      borderColor: C.line,
+      backgroundColor: C.bg,
+    },
+    importFileButtonPressed: { opacity: 0.75 },
     descriptionSubtitle: { marginTop: space.xs, fontSize: 14, color: C.textSecondary },
     descriptionAdd: {
       minHeight: 44,
@@ -2302,7 +2356,7 @@ const makeStyles = (C: Palette) => {
       fontSize: 15,
     },
     descriptionError: { color: C.expense, fontSize: 13 },
-    importErrorWrap: { marginHorizontal: space.md, marginBottom: space.sm },
+    importErrorWrap: { marginHorizontal: space.xl, marginBottom: space.sm },
     importErrorText: { color: C.expense, fontSize: 13 },
     importInput: {
       flex: 1,
@@ -2314,10 +2368,14 @@ const makeStyles = (C: Palette) => {
       borderWidth: 1,
       borderColor: C.line,
       color: C.ink,
-      backgroundColor: C.card,
+      backgroundColor: C.bg,
       fontSize: 13,
       fontVariant: ["tabular-nums"],
       textAlignVertical: "top",
+    },
+    importActions: {
+      paddingHorizontal: space.xl,
+      paddingBottom: space.lg,
     },
     descriptionActions: {
       flexDirection: "row",
@@ -2628,40 +2686,6 @@ const makeStyles = (C: Palette) => {
       textAlign: "center",
       lineHeight: 24,
       width: "100%",
-    },
-    doneCard: {
-      backgroundColor: C.card,
-      borderRadius: 20,
-      borderWidth: 1,
-      borderColor: C.line,
-      padding: space.lg,
-      width: "100%",
-      marginTop: 0,
-      alignItems: "center",
-    },
-    doneCardRow: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.md,
-      width: "100%",
-    },
-    doneCardIcon: {
-      width: 48,
-      height: 48,
-      borderRadius: 24,
-      backgroundColor: C.incomeSoft ?? C.income,
-      alignItems: "center",
-      justifyContent: "center",
-    },
-    doneCardLabel: {
-      fontSize: 14,
-      fontWeight: "600",
-      color: C.textTertiary,
-    },
-    doneCardValue: {
-      fontSize: 16,
-      fontWeight: "700",
-      color: C.ink,
     },
     doneActions: {
       width: "100%",

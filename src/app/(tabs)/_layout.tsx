@@ -10,18 +10,17 @@ import { layout } from "../../lib/theme";
 
 type IconName = ComponentProps<typeof Ionicons>["name"];
 
-const icon =
-  (name: IconName) => {
-    const TabIcon = ({ color, size }: { color: ColorValue; size: number }) => (
-      <Ionicons
-        name={name}
-        size={size}
-        color={typeof color === "number" ? undefined : color ?? undefined}
-      />
-    );
-    TabIcon.displayName = `TabIcon(${name})`;
-    return TabIcon;
-  };
+const icon = (name: IconName) => {
+  const TabIcon = ({ color, size }: { color: ColorValue; size: number }) => (
+    <Ionicons
+      name={name}
+      size={size}
+      color={typeof color === "number" ? undefined : color ?? undefined}
+    />
+  );
+  TabIcon.displayName = `TabIcon(${name})`;
+  return TabIcon;
+};
 
 export default function TabsLayout() {
   return (
@@ -105,14 +104,17 @@ function TabNavigator() {
                   paddingBottom: bottom,
                 }),
           },
-          tabBarLabelStyle: { fontSize: 12, lineHeight: 16, fontWeight: "500" },
+          tabBarLabelStyle: desktop
+            ? { fontSize: 12, lineHeight: 16, fontWeight: "500" }
+            : { fontSize: 10, lineHeight: 13, fontWeight: "600" },
         }}
       >
         {order.map((name) => {
           const options = {
             index: { title: "Home", tabBarIcon: icon("home-outline") },
-            transactions: { title: "Activity", tabBarIcon: icon("list-outline") },
+            transactions: { title: "Transactions", tabBarIcon: icon("list-outline") },
             add: { title: "Add", tabBarIcon: icon("add-circle-outline") },
+            savings: { title: "Savings", tabBarIcon: icon("wallet-outline") },
             settings: { title: "Settings", tabBarIcon: icon("settings-outline") },
           }[name];
           return <Tabs.Screen key={name} name={name} options={options} />;

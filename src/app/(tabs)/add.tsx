@@ -27,7 +27,7 @@ export default function AddTransaction() {
     return (
       <SafeAreaView style={styles.screen}>
         <ScrollView contentContainerStyle={styles.content}>
-          <PageHeader title="Transaction not found" subtitle="It may have been deleted." />
+          <PageHeader title="Transaction not found" />
         </ScrollView>
       </SafeAreaView>
     );
@@ -42,7 +42,6 @@ export default function AddTransaction() {
       >
         <PageHeader
           title={editing ? "Edit transaction" : "Add transaction"}
-          subtitle={editing ? "Update the details below." : "Record money in or out."}
           style={styles.pageHeader}
         />
         <EntryForm key={editing?.id ?? `new-${nonce}`} editing={editing} onDone={done} />

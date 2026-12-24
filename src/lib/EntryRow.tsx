@@ -34,18 +34,34 @@ type Props = {
   spoken: (n: number) => string;
   recurrence?: RecurringFrequency;
   onMenu?: (e: Entry) => void;
+  compact?: boolean;
+  transaction?: boolean;
+  hideDivider?: boolean;
 };
 
 const TILE = 32;
+const activityDateFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const activityTimeFmt = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
-function EntryRow({ item, tag, C, money, spoken, recurrence, onMenu }: Props) {
+function EntryRow({
+  item,
+  tag,
+  C,
+  money,
+  spoken,
+  recurrence,
+  onMenu,
+  compact = false,
+  transaction = false,
+  hideDivider = false,
+}: Props) {
   const s = getStyles(C);
   const isIncome = item.type === "income";
   const hasTitle = item.title.trim().length > 0;
   const label = hasTitle
     ? [item.title.trim(), tag?.name].filter(Boolean).join(" · ")
     : tag?.name ?? (isIncome ? "Income" : "Expense");
-  const sub = [
+  const legacySub = [
     item.time ? showTime(item.time) : null,
     recurrence ? `Repeats ${recurrence}` : null,
   ]
@@ -53,11 +69,25 @@ function EntryRow({ item, tag, C, money, spoken, recurrence, onMenu }: Props) {
     .join(" · ");
   const sign = isIncome ? "+" : "−";
 
+  const compactDate = item.date ? new Date(`${item.date}T00:00:00`) : new Date(item.createdAt);
+  const transactionSub = [
+    item.time ? showTime(item.time) : null,
+    recurrence ? `${recurrence[0].toLocaleUpperCase()}${recurrence.slice(1)}` : null,
+  ].filter(Boolean).join(" · ");
+  const createdLabel = transaction
+    ? `${activityDateFmt.format(new Date(item.createdAt))}, ${activityTimeFmt.format(new Date(item.createdAt))}`
+    : showCreatedAt(item.createdAt);
+  const compactSub = [
+    activityDateFmt.format(compactDate),
+    item.time ? showTime(item.time) : activityTimeFmt.format(new Date(item.createdAt)),
+  ].join(" · ");
+  const sub = compact ? compactSub : transaction ? transactionSub : legacySub;
+
   return (
     <View>
-      <View style={s.row}>
+      <View style={[s.row, transaction && s.transactionRow]}>
         <View
-          style={s.content}
+          style={[s.content, transaction && s.transactionContent]}
           accessible
           accessibilityLabel={`${isIncome ? "Income" : "Expense"}, ${label}, ${
             isIncome ? "plus" : "minus"
@@ -66,28 +96,33 @@ function EntryRow({ item, tag, C, money, spoken, recurrence, onMenu }: Props) {
           <View
             style={[
               s.tile,
-              { backgroundColor: isIncome ? C.incomeSoft : C.expenseSoft },
+              transaction && s.transactionTile,
+              { backgroundColor: transaction
+                ? isIncome ? "#3C4D40" : "#50463F"
+                : isIncome ? C.incomeSoft : C.expenseSoft },
             ]}
           >
             <Ionicons
               name={isIncome ? "wallet-outline" : "receipt-outline"}
-              size={18}
+              size={transaction ? 20 : 18}
               color={isIncome ? C.positive : C.negative}
             />
           </View>
           <View style={s.text}>
-            <Text style={s.title} numberOfLines={2}>
+            <Text style={[s.title, transaction && s.transactionTitle]} numberOfLines={compact || transaction ? 1 : 2}>
               {label}
             </Text>
-            {!!sub && <Text style={s.meta}>{sub}</Text>}
-            {item.date && (
+            {!!sub && <Text style={[s.meta, transaction && s.transactionMeta]}>{sub}</Text>}
+            {!compact && !transaction && item.date && (
               <Text style={s.meta}>On {showDate(item.date)}</Text>
             )}
-            {item.createdAt && (
-              <Text style={s.meta}>Added {showCreatedAt(item.createdAt)}</Text>
+            {!compact && item.createdAt && (
+              <Text style={[s.meta, transaction && s.transactionAddedMeta]} numberOfLines={1}>
+                Added {createdLabel}
+              </Text>
             )}
           </View>
-          <Text style={[s.amount, { color: isIncome ? C.positive : C.negative }]} numberOfLines={1}>
+          <Text style={[s.amount, transaction && s.transactionAmount, { color: isIncome ? C.positive : C.negative }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
             {sign}
             {money(item.amount)}
           </Text>
@@ -95,7 +130,7 @@ function EntryRow({ item, tag, C, money, spoken, recurrence, onMenu }: Props) {
         {onMenu && (
           <Pressable
             onPress={() => onMenu(item)}
-            style={s.menuButton}
+            style={[s.menuButton, transaction && s.transactionMenuButton]}
             accessibilityRole="button"
             accessibilityLabel={`Actions for ${label}`}
           >
@@ -103,7 +138,7 @@ function EntryRow({ item, tag, C, money, spoken, recurrence, onMenu }: Props) {
           </Pressable>
         )}
       </View>
-      <View style={s.divider} />
+      {!hideDivider && <View style={[s.divider, transaction && s.transactionDivider]} />}
     </View>
   );
 }
@@ -121,12 +156,15 @@ const makeStyles = (C: Palette) =>
       minHeight: 60,
       paddingVertical: 12,
     },
+    transactionRow: { minHeight: 80 },
+    transactionContent: { minHeight: 80, paddingVertical: 14, gap: 8 },
     menuButton: {
       width: 40,
       height: 44,
       alignItems: "center",
       justifyContent: "center",
     },
+    transactionMenuButton: { width: 40, height: 44 },
     tile: {
       width: TILE,
       height: TILE,
@@ -137,13 +175,19 @@ const makeStyles = (C: Palette) =>
       alignItems: "center",
       justifyContent: "center",
     },
+    transactionTile: { width: 40, height: 40, borderRadius: 13, borderWidth: 0 },
     text: { flex: 1 },
     title: { ...type.rowTitle, color: C.textPrimary },
     meta: { ...type.meta, color: C.textSecondary, marginTop: 2 },
+    transactionTitle: { fontSize: 15, fontWeight: "600" },
+    transactionMeta: { fontSize: 12 },
+    transactionAddedMeta: { fontSize: 11 },
     amount: { ...type.amount, color: C.textPrimary },
+    transactionAmount: { fontSize: 15, fontWeight: "700" },
     divider: {
       height: StyleSheet.hairlineWidth,
       backgroundColor: C.hairline,
       marginLeft: TILE + 12,
     },
+    transactionDivider: { marginLeft: 52 },
   });

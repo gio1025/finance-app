@@ -14,7 +14,7 @@ test("calculates an amount expression before saving a transaction", async ({ pag
   await page.getByPlaceholder("e.g. Lunch with friends").fill("Math - e2e");
   await page.getByRole("button", { name: "Add entry" }).click();
 
-  await page.getByRole("tab", { name: "Activity" }).click();
+  await page.getByRole("tab", { name: "Transactions" }).click();
   await page.getByRole("button", { name: "Actions for Math - e2e" }).click();
   await page.getByRole("button", { name: "Edit transaction" }).click();
   await expect(page.getByLabel("Amount")).toHaveValue("20");
@@ -36,12 +36,12 @@ test("guest can add, search, filter, edit, and delete transactions", async ({ pa
   await page.getByPlaceholder("e.g. October salary").fill("Salary - e2e");
   await page.getByRole("button", { name: "Add entry" }).click();
 
-  await page.getByRole("tab", { name: "Activity" }).click();
+  await page.getByRole("tab", { name: "Transactions" }).click();
   await expect(page.getByRole("progressbar", { name: "Loading screen" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Actions for Lunch - e2e" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Actions for Salary - e2e" })).toBeVisible();
 
-  const search = page.getByLabel("Search descriptions");
+  const search = page.getByLabel("Search transactions");
   await search.fill("Salary - e2e");
   await search.press("Enter");
   await expect(page.getByRole("button", { name: "Actions for Salary - e2e" })).toBeVisible();

@@ -40,6 +40,13 @@ export default function Root({ children }: PropsWithChildren) {
         />
         <ScrollViewStyleReset />
         <link rel="apple-touch-icon" href="/apple-touch-icon-v2.png" />
+        <style>{`
+          #home-balance-eye:focus-visible {
+            outline: 2px solid #3b82f6;
+            outline-offset: 2px;
+            border-radius: 12px;
+          }
+        `}</style>
         {headNodes}
       </head>
       <body {...bodyAttributes}>

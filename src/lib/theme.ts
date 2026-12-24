@@ -30,7 +30,7 @@ const t = (s: TextStyle): TextStyle => s;
 // The only text styles in the app. System font (SF Pro on iPhone), tabular figures for money.
 export const type = {
   hero: t({ fontSize: 42, fontWeight: "600", letterSpacing: -0.8, fontVariant: ["tabular-nums"] }),
-  title: t({ fontSize: 32, fontWeight: "700", letterSpacing: -0.4 }),
+  title: t({ fontSize: 28, lineHeight: 34, fontWeight: "700", letterSpacing: -0.4 }),
   section: t({ fontSize: 20, fontWeight: "600" }),
   body: t({ fontSize: 17, fontWeight: "400" }),
   rowTitle: t({ fontSize: 16, fontWeight: "500" }),

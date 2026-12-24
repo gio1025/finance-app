@@ -139,12 +139,12 @@ function ActivityFilters({
                 setSearchQuery("");
               }
             }}
-            placeholder="Search activity"
+            placeholder="Search"
             placeholderTextColor={C.textTertiary}
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
-            accessibilityLabel="Search descriptions"
+            accessibilityLabel="Search transactions"
           />
           {description.length > 0 && (
             <Pressable onPress={onDescriptionsClear} hitSlop={8} accessibilityLabel="Clear description search">
@@ -152,45 +152,38 @@ function ActivityFilters({
             </Pressable>
           )}
         </View>
-        {savedDescriptions.length > 0 && (
-          <Pressable
-            style={s.savedButton}
-            onPress={() => setDropdown("descriptions")}
-            accessibilityRole="button"
-            accessibilityLabel="Choose a saved description to search"
-          >
-            <Ionicons name="bookmark-outline" size={18} color={C.accent} />
-          </Pressable>
-        )}
-        {allDescriptions.length > 0 && (
-          <Pressable
-            style={s.savedButton}
-            onPress={() => {
-              setDropdown(null);
-              setAllDescriptionsOpen(true);
-            }}
-            accessibilityRole="button"
-            accessibilityLabel="Choose from all activity descriptions"
-          >
-            <Ionicons name="list-outline" size={18} color={C.accent} />
-          </Pressable>
-        )}
+        <Pressable
+          style={s.savedButton}
+          onPress={() => setDropdown("descriptions")}
+          disabled={savedDescriptions.length === 0}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: savedDescriptions.length === 0 }}
+          accessibilityLabel="Choose a saved description to search"
+        >
+          <Ionicons name="bookmark-outline" size={18} color={savedDescriptions.length ? C.accent : C.textTertiary} />
+        </Pressable>
+        <Pressable
+          style={s.savedButton}
+          onPress={() => {
+            setDropdown(null);
+            setAllDescriptionsOpen(true);
+          }}
+          disabled={allDescriptions.length === 0}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: allDescriptions.length === 0 }}
+          accessibilityLabel="Choose from all transaction descriptions"
+        >
+          <Ionicons name="list-outline" size={18} color={allDescriptions.length ? C.accent : C.textTertiary} />
+        </Pressable>
         <Pressable
           style={[s.filterToggle, activeFilterCount > 0 && s.filterToggleActive]}
           onPress={() => setExpanded((value) => !value)}
           accessibilityRole="button"
-          accessibilityState={{ expanded }}
+          accessibilityState={{ expanded, disabled: false }}
           accessibilityLabel={`Advanced filters${activeFilterCount ? `, ${activeFilterCount} active` : ""}`}
         >
           <Ionicons name="options-outline" size={18} color={activeFilterCount ? C.onAccent : C.textPrimary} />
-          <Text style={[s.filterToggleText, activeFilterCount > 0 && s.filterToggleTextActive]}>
-            Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
-          </Text>
-          <Ionicons
-            name={expanded ? "chevron-up" : "chevron-down"}
-            size={16}
-            color={activeFilterCount ? C.onAccent : C.textSecondary}
-          />
+          {activeFilterCount > 0 && <Text style={s.filterBadge}>{activeFilterCount}</Text>}
         </Pressable>
       </View>
 
@@ -211,7 +204,7 @@ function ActivityFilters({
             </Pressable>
           )}
           <View style={s.field}>
-            <Text style={s.label}>Activity date</Text>
+            <Text style={s.label}>Transaction date</Text>
             <View style={s.presets}>
               {([
                 ["all", "Any time"],
@@ -404,12 +397,12 @@ function ActivityFilters({
 const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
   StyleSheet.create({
     card: {
-      padding: 12,
-      marginBottom: 8,
+      padding: 8,
+      marginBottom: 0,
       gap: 10,
-      borderRadius: 16,
+      borderRadius: 18,
       borderWidth: 1,
-      borderColor: C.hairline,
+      borderColor: "#464B44",
       backgroundColor: C.surface,
     },
     searchRow: { flexDirection: "row", alignItems: "center", gap: 8 },
@@ -428,7 +421,7 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       paddingHorizontal: 4,
       paddingVertical: 8,
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: C.hairline,
+      borderBottomColor: "#464B44",
       backgroundColor: C.surface,
     },
     emptyWrap: {
@@ -438,20 +431,31 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
     },
     emptyText: { fontSize: 14, color: C.textSecondary },
     filterToggle: {
-      minHeight: 44,
-      flexDirection: "row",
+      width: 44,
+      height: 44,
       alignItems: "center",
       justifyContent: "center",
-      gap: 5,
-      paddingHorizontal: 10,
       borderRadius: 10,
       borderWidth: 1,
-      borderColor: C.hairline,
+      borderColor: "#464B44",
       backgroundColor: C.canvas,
     },
     filterToggleActive: { backgroundColor: C.accent, borderColor: C.accent },
-    filterToggleText: { fontSize: 13, fontWeight: "600", color: C.textPrimary },
-    filterToggleTextActive: { color: C.onAccent },
+    filterBadge: {
+      position: "absolute",
+      top: 2,
+      right: 2,
+      minWidth: 15,
+      height: 15,
+      borderRadius: 8,
+      textAlign: "center",
+      lineHeight: 15,
+      overflow: "hidden",
+      color: C.accent,
+      backgroundColor: C.onAccent,
+      fontSize: 10,
+      fontWeight: "700",
+    },
     summaryRow: { flexDirection: "row", alignItems: "center", gap: 10 },
     summary: { flex: 1, fontSize: 12, color: C.textSecondary },
     advanced: { gap: 14, paddingTop: 4 },
@@ -467,7 +471,7 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       gap: 8,
       borderRadius: 12,
       borderWidth: 1,
-      borderColor: C.hairline,
+      borderColor: "#464B44",
       backgroundColor: C.canvas,
     },
     stackedFields: { flexDirection: "column" },
@@ -485,7 +489,7 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       paddingHorizontal: 10,
       borderRadius: 10,
       borderWidth: 1,
-      borderColor: C.hairline,
+      borderColor: "#464B44",
       backgroundColor: C.canvas,
     },
     dropdownText: { flex: 1, minWidth: 0, fontSize: 14, color: C.textPrimary },
@@ -497,18 +501,18 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       paddingHorizontal: 10,
       borderRadius: 10,
       borderWidth: 1,
-      borderColor: C.hairline,
+      borderColor: "#464B44",
       backgroundColor: C.canvas,
     },
     searchInput: { flex: 1, minWidth: 0, paddingVertical: 8, fontSize: 15, color: C.textPrimary },
     savedButton: {
-      width: 42,
+      width: 44,
       height: 44,
       alignItems: "center",
       justifyContent: "center",
       borderRadius: 10,
       borderWidth: 1,
-      borderColor: C.hairline,
+      borderColor: "#464B44",
       backgroundColor: C.canvas,
     },
     presets: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
@@ -535,7 +539,7 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       alignItems: "center",
       justifyContent: "space-between",
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: C.hairline,
+      borderBottomColor: "#464B44",
     },
     optionText: { fontSize: 15, color: C.textPrimary },
     optionSelected: { fontWeight: "700", color: C.accent },

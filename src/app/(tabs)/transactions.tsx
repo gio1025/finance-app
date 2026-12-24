@@ -18,16 +18,27 @@ import RecurringEntrySheet from "../../lib/RecurringEntrySheet";
 import ActivityFilters from "../../lib/ActivityFilters";
 import type { DatePreset } from "../../lib/ActivityFilters";
 import { Entry, Palette, entryDate, toDateStr, useBudget } from "../../lib/budget";
-import { layout, SCREEN_INSET, space } from "../../lib/theme";
+import { layout, SCREEN_INSET, space, type } from "../../lib/theme";
 import {
   EmptyState,
-  PageHeader,
-  SectionHeader,
   groupByDay,
-  useSpokenMoney,
 } from "../../lib/ui";
 
 type Section = { key: string; title: string; data: Entry[]; net: number; count: number };
+
+const pesoFormatter = new Intl.NumberFormat("en-PH", {
+  style: "currency",
+  currency: "PHP",
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const spokenPesoFormatter = new Intl.NumberFormat("en-PH", {
+  style: "currency",
+  currency: "PHP",
+  currencyDisplay: "name",
+});
+const peso = (amount: number) => pesoFormatter.format(amount);
+const spokenPeso = (amount: number) => spokenPesoFormatter.format(amount);
 
 const keyExtractor = (e: Entry) => e.id;
 
@@ -54,7 +65,7 @@ const DaySectionHeader = memo(function DaySectionHeader({
         {title} ({count} {count === 1 ? "transaction" : "transactions"})
       </Text>
       <Text
-        style={s.dayTotal}
+        style={[s.dayTotal, net >= 0 ? s.dayTotalPositive : s.dayTotalNegative]}
         accessibilityLabel={`Net ${net >= 0 ? "plus" : "minus"} ${spoken(Math.abs(net))}`}
         numberOfLines={1}
         ellipsizeMode="tail"
@@ -71,14 +82,12 @@ export default function Transactions() {
     sorted,
     tagMap,
     savedDescriptions,
-    money,
     recurringRules,
     addRecurringRule,
     stopRecurringRule,
     deleteEntry,
     colors: C,
   } = useBudget();
-  const spoken = useSpokenMoney();
   const s = useMemo(() => makeStyles(C), [C]);
   const router = useRouter();
   const listRef = useRef<SectionList<Entry, Section>>(null);
@@ -188,20 +197,26 @@ export default function Transactions() {
   }, []);
 
   const renderItem: SectionListRenderItem<Entry, Section> = useCallback(
-    ({ item }) => (
-      <View style={s.inset}>
+    ({ item, index, section }) => {
+      const isFirst = index === 0;
+      const isLast = index === section.data.length - 1;
+      return (
+      <View style={[s.dayCardRow, isFirst && s.dayCardFirst, isLast && s.dayCardLast]}>
         <EntryRow
           item={item}
           tag={item.tagId ? tagMap.get(item.tagId) : undefined}
           recurrence={item.recurringId ? recurringById.get(item.recurringId)?.frequency : undefined}
           C={C}
-          money={money}
-          spoken={spoken}
+          money={peso}
+          spoken={spokenPeso}
           onMenu={setActionEntry}
+          transaction
+          hideDivider={isLast}
         />
       </View>
-    ),
-    [C, money, spoken, tagMap, recurringById, s]
+      );
+    },
+    [C, tagMap, recurringById, s]
   );
 
   const renderSectionHeader = useCallback(
@@ -210,12 +225,12 @@ export default function Transactions() {
         title={section.title}
         count={section.count}
         net={section.net}
-        money={money}
-        spoken={spoken}
+        money={peso}
+        spoken={spokenPeso}
         s={s}
       />
     ),
-    [money, spoken, s]
+    [s]
   );
 
   const clearFilters = useCallback(() => {
@@ -235,32 +250,19 @@ export default function Transactions() {
   const header = useMemo(
     () => (
       <View style={s.header}>
-        <PageHeader
-          title="Activity"
-          subtitle="Review and filter your transactions."
-          style={s.pageHeader}
-          action={
-            <Pressable
-              style={s.addButton}
-              onPress={() => router.push("/add")}
-              accessibilityRole="button"
-            >
-              <Ionicons name="add" size={18} color={C.onAccent} />
-              <Text style={s.addButtonText}>Add</Text>
-            </Pressable>
-          }
-        />
-        <View style={s.sectionStack}>
-          <View style={s.sectionHead}>
-            <SectionHeader title="All activities" meta={`${count} ${count === 1 ? "entry" : "entries"}`} />
-          </View>
-          <View style={s.totalCard} accessibilityRole="status" accessibilityLabel={`Total ${spoken(Math.abs(total))}`}>
-            <Text style={s.totalLabel}>Total balance</Text>
-            <Text style={[s.totalAmount, total >= 0 ? s.totalPositive : s.totalNegative]}>
-              {total >= 0 ? "+" : "−"}
-              {money(Math.abs(total))}
-            </Text>
-          </View>
+        <View style={s.titleRow}>
+          <Text style={s.title} accessibilityRole="header">Transactions</Text>
+          <Text style={s.entryCount}>{count} {count === 1 ? "entry" : "entries"}</Text>
+        </View>
+        <View
+          style={s.totalCard}
+          accessibilityRole="status"
+          accessibilityLabel={`Total ${spokenPeso(Math.abs(total))}`}
+        >
+          <Text style={s.totalLabel}>Total balance</Text>
+          <Text style={[s.totalAmount, total >= 0 ? s.totalPositive : s.totalNegative]} numberOfLines={1} adjustsFontSizeToFit>
+            {total >= 0 ? "+" : "-"}{peso(Math.abs(total))}
+          </Text>
         </View>
         <ActivityFilters
           fromDate={fromDate}
@@ -286,12 +288,8 @@ export default function Transactions() {
     ),
     [
       s,
-      router,
-      C.onAccent,
       count,
-      spoken,
       total,
-      money,
       fromDate,
       toDate,
       createdFromDate,
@@ -311,13 +309,13 @@ export default function Transactions() {
       <View style={s.inset}>
         {sorted.length === 0 ? (
           <EmptyState
-            text="No activity yet."
+            text="No transactions yet."
             actionLabel="Add your first transaction"
             onAction={() => router.push("/add")}
           />
         ) : (
           <EmptyState
-            text={invalidDateRange ? "The start date is after the end date." : "No activity matches these filters."}
+            text={invalidDateRange ? "The start date is after the end date." : "No transactions match these filters."}
             actionLabel="Clear filters"
             onAction={clearFilters}
           />
@@ -368,7 +366,7 @@ export default function Transactions() {
               onPress={scrollToTop}
               accessibilityRole="button"
               accessibilityLabel="Back to top"
-              accessibilityHint="Scrolls to the beginning of the activity list"
+              accessibilityHint="Scrolls to the beginning of the transactions list"
             >
               <Ionicons name="arrow-up" size={18} color={C.onAccent} />
               <Text style={s.scrollToTopButtonText}>Back to top</Text>
@@ -455,58 +453,76 @@ const makeStyles = (C: Palette) =>
       fontWeight: "700",
     },
     inset: { paddingHorizontal: SCREEN_INSET },
-    header: { paddingHorizontal: SCREEN_INSET, paddingTop: space.xxl },
-    pageHeader: { marginBottom: space.xxl },
-    sectionStack: { gap: space.md },
-    sectionHead: { marginBottom: 0 },
-    totalCard: {
+    header: { paddingHorizontal: space.lg, paddingTop: space.xl, gap: space.lg },
+    titleRow: {
+      minHeight: 36,
       flexDirection: "row",
-      justifyContent: "space-between",
       alignItems: "center",
-      padding: space.lg,
-      borderRadius: 16,
-      borderWidth: 1,
-      borderColor: C.hairline,
-      backgroundColor: C.surface,
-      marginBottom: space.md,
+      justifyContent: "space-between",
+      gap: space.md,
     },
-    totalLabel: { fontSize: 13, fontWeight: "600", color: C.textSecondary },
+    title: { ...type.title, color: C.textPrimary },
+    entryCount: { fontSize: 13, fontWeight: "600", color: C.textSecondary },
+    totalCard: {
+      alignItems: "flex-start",
+      padding: space.xl,
+      gap: space.sm,
+      borderRadius: 20,
+      borderWidth: 1,
+      borderColor: "#464B44",
+      backgroundColor: C.surface,
+    },
+    totalLabel: { fontSize: 14, fontWeight: "600", color: C.textSecondary },
     totalAmount: {
-      fontSize: 20,
-      fontWeight: "800",
+      width: "100%",
+      fontSize: 32,
+      lineHeight: 38,
+      fontWeight: "700",
       fontVariant: ["tabular-nums"],
     },
     totalPositive: { color: C.income },
     totalNegative: { color: C.expense },
-    addButton: {
-      minHeight: space.huge,
-      flexDirection: "row",
-      alignItems: "center",
-      gap: space.xs,
-      paddingHorizontal: space.sm,
-      borderRadius: space.md,
-      backgroundColor: C.accent,
-    },
-    addButtonText: { color: C.onAccent, fontSize: 14, fontWeight: "700" },
     // Sticky day header: solid canvas so rows never show through
     dayWrap: {
       backgroundColor: C.canvas,
-      paddingHorizontal: SCREEN_INSET,
-      paddingTop: space.md,
+      paddingHorizontal: space.lg,
+      paddingTop: space.lg,
       paddingBottom: space.sm,
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       gap: space.md,
     },
-    dayLabel: { flex: 1, minWidth: 0, color: C.textSecondary, fontSize: 13, fontWeight: "600" },
+    dayLabel: { flex: 1, minWidth: 0, color: C.textPrimary, fontSize: 14, fontWeight: "600" },
     dayTotal: {
       flexShrink: 1,
       maxWidth: "48%",
-      color: C.textSecondary,
-      fontSize: 13,
+      fontSize: 14,
       fontWeight: "700",
       textAlign: "right",
       fontVariant: ["tabular-nums"],
+    },
+    dayTotalPositive: { color: C.income },
+    dayTotalNegative: { color: C.expense },
+    dayCardRow: {
+      marginHorizontal: space.lg,
+      paddingHorizontal: space.sm,
+      borderLeftWidth: 1,
+      borderRightWidth: 1,
+      borderColor: "#464B44",
+      backgroundColor: C.surface,
+    },
+    dayCardFirst: {
+      paddingTop: space.xs,
+      borderTopWidth: 1,
+      borderTopLeftRadius: 18,
+      borderTopRightRadius: 18,
+    },
+    dayCardLast: {
+      paddingBottom: space.xs,
+      marginBottom: space.sm,
+      borderBottomWidth: 1,
+      borderBottomLeftRadius: 18,
+      borderBottomRightRadius: 18,
     },
   });

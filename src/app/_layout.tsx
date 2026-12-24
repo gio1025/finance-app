@@ -10,6 +10,7 @@ import UndoBar from "../lib/UndoBar";
 import { AuthProvider, useAuth } from "../lib/auth/AuthContext";
 import { BudgetProvider, Palette, useBudget } from "../lib/budget";
 import { LockProvider, useLock } from "../lib/lock";
+import { SavingsProvider } from "../lib/savings";
 
 // Keep the splash screen up until everything needed for the first screen is ready
 SplashScreen.preventAutoHideAsync().catch(() => {});
@@ -19,7 +20,11 @@ function ScopedBudget({ children }: { children: ReactNode }) {
   const { user, status } = useAuth();
   if (status === "loading") return null; // splash stays up while the session is restored
   const scope = user?.id ?? "guest";
-  return <BudgetProvider key={scope} userId={user?.id}>{children}</BudgetProvider>;
+  return (
+    <BudgetProvider key={scope} userId={user?.id}>
+      <SavingsProvider userId={user?.id}>{children}</SavingsProvider>
+    </BudgetProvider>
+  );
 }
 
 function Root() {

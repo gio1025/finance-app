@@ -6,8 +6,9 @@ import { layout } from "../theme";
 
 const NAV_LABELS: Record<NavItem, string> = {
   index: "Home",
-  transactions: "Activity",
+  transactions: "Transactions",
   add: "Add transaction",
+  savings: "Savings",
   settings: "Settings",
 };
 

@@ -115,7 +115,7 @@ function getDefaultSnapshot(): BudgetSnapshot {
     recurringRules: [],
     tags: SUGGESTED_TAGS.filter((tag) => DEFAULT_TAG_NAMES.includes(tag.name as any)).map(makeTag),
     savedDescriptions: [],
-    currency: "USD",
+    currency: "PHP",
   };
 }
 
@@ -130,7 +130,7 @@ export function BudgetProvider({
   const [recurringRules, setRecurringRules] = useState<RecurringRule[]>([]);
   const [tags, setTags] = useState<Tag[]>([]);
   const [savedDescriptions, setSavedDescriptions] = useState<SavedDescription[]>([]);
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useState("PHP");
   const [theme, setTheme] = useState<ThemeChoice>("system");
   const [loaded, setLoaded] = useState(false);
   const [remoteReady, setRemoteReady] = useState(false);
@@ -322,7 +322,13 @@ export function BudgetProvider({
 
   const fullSymbol = getCurrencySymbol(currency);
   const symbol = fullSymbol.trim();
-  const money = useCallback((n: number) => fullSymbol + numberFmt.format(n), [fullSymbol]);
+  const money = useCallback(
+    (n: number) =>
+      n < 0
+        ? `−${fullSymbol}${numberFmt.format(Math.abs(n))}`
+        : `${fullSymbol}${numberFmt.format(n === 0 ? 0 : n)}`,
+    [fullSymbol]
+  );
 
   const addEntry = useCallback((input: EntryInput) => {
     const entry: Entry = {

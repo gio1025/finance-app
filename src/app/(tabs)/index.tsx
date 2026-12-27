@@ -13,24 +13,12 @@ import {
   EmptyState,
   Hairline,
   SectionHeader,
+  useSpokenMoney,
 } from "../../lib/ui";
 
-const pesoFormatter = new Intl.NumberFormat("en-PH", {
-  style: "currency",
-  currency: "PHP",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const spokenPesoFormatter = new Intl.NumberFormat("en-PH", {
-  style: "currency",
-  currency: "PHP",
-  currencyDisplay: "name",
-});
-const peso = (amount: number) => pesoFormatter.format(amount);
-const spokenPeso = (amount: number) => spokenPesoFormatter.format(amount);
-
 export default function Home() {
-  const { sorted, tagMap, colors: C } = useBudget();
+  const { sorted, tagMap, colors: C, money, symbol } = useBudget();
+  const spoken = useSpokenMoney();
   const { availableBalance, loaded: savingsLoaded, goals } = useSavings();
   const s = useMemo(() => makeStyles(C), [C]);
   const router = useRouter();
@@ -181,11 +169,11 @@ export default function Home() {
   const amountOver = Math.max(period.expense - period.income, 0);
   const remainingLabel = period.income === 0
     ? period.expense > 0
-      ? `${peso(period.expense)} over`
-      : `No income · ${peso(0)} left over`
+      ? `${money(period.expense)} over`
+      : `No income · ${money(0)} left over`
     : amountOver > 0
-      ? `${Math.round(spentShare * 100)}% spent · ${peso(amountOver)} over`
-      : `${Math.round(spentShare * 100)}% spent · ${peso(period.income - period.expense)} left over`;
+      ? `${Math.round(spentShare * 100)}% spent · ${money(amountOver)} over`
+      : `${Math.round(spentShare * 100)}% spent · ${money(period.income - period.expense)} left over`;
 
   const recentEntries = periodEntries.entries.slice(0, 5);
   const goAdd = () => router.push("/add");
@@ -232,19 +220,19 @@ export default function Home() {
                     style={s.balanceAmount}
                     numberOfLines={1}
                     adjustsFontSizeToFit
-                    accessibilityLabel={`Available balance ${spokenPeso(availableBalance)}`}
+                    accessibilityLabel={`Available balance ${spoken(availableBalance)}`}
                   >
-                    {peso(availableBalance)}
+                    {money(availableBalance)}
                   </Text>
                 ) : (
-                  <Text style={s.hiddenBalance} accessibilityLabel="Available balance hidden">₱••••••</Text>
+                  <Text style={s.hiddenBalance} accessibilityLabel="Available balance hidden">{symbol}••••••</Text>
                 )
               ) : (
                 <Text style={s.heroLoading}>Loading balance...</Text>
               )}
               <Pressable style={s.savingsLink} onPress={() => router.push("/savings")} accessibilityRole="button">
                 <Text style={s.savingsLinkText} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8}>
-                  {!savingsLoaded ? "Loading savings..." : balanceVisible ? `${peso(savedTotal)} in savings` : "₱•••••• in savings"}
+                  {!savingsLoaded ? "Loading savings..." : balanceVisible ? `${money(savedTotal)} in savings` : `${symbol}•••••• in savings`}
                 </Text>
                 <Ionicons name="chevron-forward" size={16} color={C.onAccent} />
               </Pressable>
@@ -308,7 +296,7 @@ export default function Home() {
                     <Text style={s.lineLabel}>Money in</Text>
                   </View>
                   <Text style={[s.totalAmount, { color: C.positive }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                    {peso(period.income)}
+                    {money(period.income)}
                   </Text>
                 </View>
                 <View style={s.totalItem}>
@@ -317,7 +305,7 @@ export default function Home() {
                     <Text style={s.lineLabel}>Money out</Text>
                   </View>
                   <Text style={[s.totalAmount, { color: C.negative }]} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                    {peso(period.expense)}
+                    {money(period.expense)}
                   </Text>
                 </View>
               </View>
@@ -352,8 +340,8 @@ export default function Home() {
                     item={item}
                     tag={item.tagId ? tagMap.get(item.tagId) : undefined}
                     C={C}
-                    money={peso}
-                    spoken={spokenPeso}
+                    money={money}
+                    spoken={spoken}
                     compact
                   />
                 ))

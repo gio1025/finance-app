@@ -8,9 +8,9 @@ test("calculates an amount expression before saving a transaction", async ({ pag
   await page.getByRole("tab", { name: "Add" }).click();
   await expect(page.getByRole("progressbar", { name: "Loading screen" })).toHaveCount(0);
   await page.getByLabel("Amount").fill("2*(3+4)-1/2");
-  await expect(page.getByText("Result: $13.50")).toBeVisible();
+  await expect(page.getByText("Result: ₱13.50")).toBeVisible();
   await page.getByLabel("Amount").fill("12.50+7.50");
-  await expect(page.getByText("Result: $20.00")).toBeVisible();
+  await expect(page.getByText("Result: ₱20.00")).toBeVisible();
   await page.getByPlaceholder("e.g. Lunch with friends").fill("Math - e2e");
   await page.getByRole("button", { name: "Add entry" }).click();
 

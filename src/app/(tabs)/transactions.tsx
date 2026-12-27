@@ -22,23 +22,11 @@ import { layout, SCREEN_INSET, space, type } from "../../lib/theme";
 import {
   EmptyState,
   groupByDay,
+  useSpokenMoney,
 } from "../../lib/ui";
 
 type Section = { key: string; title: string; data: Entry[]; net: number; count: number };
 
-const pesoFormatter = new Intl.NumberFormat("en-PH", {
-  style: "currency",
-  currency: "PHP",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const spokenPesoFormatter = new Intl.NumberFormat("en-PH", {
-  style: "currency",
-  currency: "PHP",
-  currencyDisplay: "name",
-});
-const peso = (amount: number) => pesoFormatter.format(amount);
-const spokenPeso = (amount: number) => spokenPesoFormatter.format(amount);
 const typedDescriptionValue = (type: Entry["type"], name: string) => JSON.stringify({ kind: "typed-description", type, name });
 const parseTypedDescription = (value: string): { type: Entry["type"]; name: string } | null => {
   try {
@@ -109,8 +97,10 @@ function Transactions({ initialCategoryId, initialPeriod }: { initialCategoryId:
     addRecurringRule,
     stopRecurringRule,
     deleteEntry,
+    money,
     colors: C,
   } = useBudget();
+  const spoken = useSpokenMoney();
   const s = useMemo(() => makeStyles(C), [C]);
   const router = useRouter();
   const listRef = useRef<SectionList<Entry, Section>>(null);
@@ -240,8 +230,8 @@ function Transactions({ initialCategoryId, initialPeriod }: { initialCategoryId:
           tag={item.tagId ? tagMap.get(item.tagId) : undefined}
           recurrence={item.recurringId ? recurringById.get(item.recurringId)?.frequency : undefined}
           C={C}
-          money={peso}
-          spoken={spokenPeso}
+          money={money}
+          spoken={spoken}
           onMenu={setActionEntry}
           transaction
           hideDivider={isLast}
@@ -249,7 +239,7 @@ function Transactions({ initialCategoryId, initialPeriod }: { initialCategoryId:
       </View>
       );
     },
-    [C, tagMap, recurringById, s]
+    [C, tagMap, recurringById, s, money, spoken]
   );
 
   const renderSectionHeader = useCallback(
@@ -258,12 +248,12 @@ function Transactions({ initialCategoryId, initialPeriod }: { initialCategoryId:
         title={section.title}
         count={section.count}
         net={section.net}
-        money={peso}
-        spoken={spokenPeso}
+        money={money}
+        spoken={spoken}
         s={s}
       />
     ),
-    [s]
+    [s, money, spoken]
   );
 
   const clearFilters = useCallback(() => {
@@ -291,11 +281,11 @@ function Transactions({ initialCategoryId, initialPeriod }: { initialCategoryId:
         <View
           style={s.totalCard}
           accessibilityRole="status"
-          accessibilityLabel={`Total ${spokenPeso(Math.abs(total))}`}
+          accessibilityLabel={`Total ${spoken(Math.abs(total))}`}
         >
           <Text style={s.totalLabel}>Filtered total</Text>
           <Text style={[s.totalAmount, total >= 0 ? s.totalPositive : s.totalNegative]} numberOfLines={1} adjustsFontSizeToFit>
-            {total >= 0 ? "+" : "-"}{peso(Math.abs(total))}
+            {total >= 0 ? "+" : "-"}{money(Math.abs(total))}
           </Text>
         </View>
         {!!categoryFilter && (
@@ -343,6 +333,8 @@ function Transactions({ initialCategoryId, initialPeriod }: { initialCategoryId:
       clearFilters,
       categoryFilter,
       tagMap,
+      money,
+      spoken,
     ]
   );
 

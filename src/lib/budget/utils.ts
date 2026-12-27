@@ -219,7 +219,7 @@ export const entryLabel = (e: Entry, tags: Map<string, Tag>) =>
   (e.type === "income" ? "Income" : "Expense");
 
 export const getCurrencySymbol = (currency: string) => {
-  const fullSymbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? "$";
+  const fullSymbol = CURRENCIES.find((c) => c.code === currency)?.symbol ?? "₱";
   return fullSymbol.trim();
 };
 

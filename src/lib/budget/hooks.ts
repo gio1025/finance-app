@@ -182,7 +182,7 @@ function getDefaultSnapshot(): BudgetSnapshot {
     recurringRules: [],
     tags: [],
     savedDescriptions: [],
-    currency: "USD",
+    currency: "PHP",
   };
 }
 

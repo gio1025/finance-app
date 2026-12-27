@@ -1,19 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Animated, FlatList, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, useWindowDimensions } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Circle, Line, Path, Rect, Text as SvgText } from "react-native-svg";
 import { entryDate, toDateStr, useBudget } from "../../lib/budget";
 import { layout, SCREEN_INSET, space, type } from "../../lib/theme";
 
-const money = new Intl.NumberFormat("en-PH", {
-  style: "currency",
-  currency: "PHP",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const compactPeso = (amount: number) => `₱${new Intl.NumberFormat("en-PH", { notation: "compact", maximumFractionDigits: 1 }).format(amount)}`;
-const compactCount = (count: number) => new Intl.NumberFormat("en-PH", { notation: "compact", maximumFractionDigits: 1 }).format(count);
+const compactNumberFmt = new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 });
+const compactCount = (count: number) => compactNumberFmt.format(count);
 type Period = "thisMonth" | "lastMonth" | "all" | `month:${string}`;
 type SortBy = "highest" | "lowest" | "description" | "transactions" | "recent" | "average";
 type ChartSlice = { key: string; name: string; amount: number; count: number; color: string };
@@ -52,7 +46,8 @@ const donutSegmentPath = (startAngle: number, endAngle: number) => {
 };
 
 export default function SpendingSummary() {
-  const { sorted, tagMap, colors: C, loaded, syncStatus, retrySync } = useBudget();
+  const { sorted, tagMap, colors: C, loaded, syncStatus, retrySync, money, symbol } = useBudget();
+  const compactMoney = useCallback((amount: number) => `${symbol}${compactCount(amount)}`, [symbol]);
   const s = useMemo(() => makeStyles(C), [C]);
   const insets = useSafeAreaInsets();
   const { width: screenWidth } = useWindowDimensions();
@@ -364,7 +359,7 @@ export default function SpendingSummary() {
 
       <View style={s.totalCard}>
         <Text style={s.totalLabel}>{periodLabel} expenses</Text>
-        <Text style={s.total} numberOfLines={1} adjustsFontSizeToFit>{money.format(total)}</Text>
+        <Text style={s.total} numberOfLines={1} adjustsFontSizeToFit>{money(total)}</Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.periods}>
           {([["thisMonth", "This month"], ["lastMonth", "Last month"], ["all", "All time"]] as const).map(([value, label]) => (
             <Pressable key={value} onPress={() => { setPeriod(value); setSelectedDescriptions(new Set()); setSelectedBarKey(null); }} style={[s.period, period === value && s.periodActive]} accessibilityRole="button" accessibilityState={{ selected: period === value }}>
@@ -456,24 +451,24 @@ export default function SpendingSummary() {
                     <Text style={s.centerName} numberOfLines={2} ellipsizeMode="tail">
                       {selectedSlices.length === 0 ? "TOTAL" : selectedSlices.length === 1 ? selectedSlices[0].name : `${selectedSlices.length} selected`}
                     </Text>
-                    <Text style={s.centerAmount} numberOfLines={1} adjustsFontSizeToFit>{money.format(selectedSlices.length > 0 ? selectedAmount : total)}</Text>
+                    <Text style={s.centerAmount} numberOfLines={1} adjustsFontSizeToFit>{money(selectedSlices.length > 0 ? selectedAmount : total)}</Text>
                     {selectedSlices.length > 0 && <Text style={s.centerPercent}>{formatPercent(selectedAmount / total * 100)} of spending</Text>}
                   </Animated.View>
                 </View>
               </View>
             )
           ) : chartSlide === 1 ? (
-            cumulativeSeries.length === 0 ? <ChartEmpty C={C} /> : <CumulativeChart series={cumulativeSeries} width={chartWidth} C={C} />
+            cumulativeSeries.length === 0 ? <ChartEmpty C={C} /> : <CumulativeChart series={cumulativeSeries} width={chartWidth} C={C} money={money} compactMoney={compactMoney} />
           ) : chartSlide === 3 ? (
-            periodExpenses.length === 0 ? <ChartEmpty C={C} /> : <WeekdayChart data={weekdayData} C={C} />
+            periodExpenses.length === 0 ? <ChartEmpty C={C} /> : <WeekdayChart data={weekdayData} C={C} money={money} />
           ) : chartSlide === 4 ? (
-            periodTransactions.length === 0 ? <ChartEmpty C={C} /> : <IncomeExpenseChart income={incomeExpenseTotals.income} expenses={incomeExpenseTotals.expenses} C={C} />
+            periodTransactions.length === 0 ? <ChartEmpty C={C} /> : <IncomeExpenseChart income={incomeExpenseTotals.income} expenses={incomeExpenseTotals.expenses} C={C} money={money} />
           ) : (
             periodExpenses.length === 0 ? <ChartEmpty C={C} /> : (
               <View style={s.dailyChartBody}>
                 <View style={s.barDetail} accessibilityLiveRegion="polite">
                   <Text style={s.barDetailDate}>{selectedBar?.detail ?? "Tap a bar to see details"}</Text>
-                  {selectedBar && <Text style={s.barDetailAmount}>{chartSlide === 5 ? `${selectedBar.amount} ${selectedBar.amount === 1 ? "transaction" : "transactions"}` : money.format(selectedBar.amount)}</Text>}
+                  {selectedBar && <Text style={s.barDetailAmount}>{chartSlide === 5 ? `${selectedBar.amount} ${selectedBar.amount === 1 ? "transaction" : "transactions"}` : money(selectedBar.amount)}</Text>}
                 </View>
                 <BarChart
                   data={chartBarData}
@@ -482,8 +477,8 @@ export default function SpendingSummary() {
                   onSelect={setSelectedBarKey}
                   C={C}
                   period={period}
-                  formatValue={chartSlide === 5 ? (value) => `${value} ${value === 1 ? "transaction" : "transactions"}` : money.format}
-                  formatAxis={chartSlide === 5 ? compactCount : compactPeso}
+                  formatValue={chartSlide === 5 ? (value) => `${value} ${value === 1 ? "transaction" : "transactions"}` : money}
+                  formatAxis={chartSlide === 5 ? compactCount : compactMoney}
                 />
               </View>
             )
@@ -524,7 +519,7 @@ export default function SpendingSummary() {
           <View style={s.selectionSummary}>
             <View style={s.selectionSummaryText}>
               <Text style={s.selectionSummaryLabel}>Selected total</Text>
-              <Text style={s.selectionSummaryAmount} numberOfLines={1}>{money.format(selectedAmount)} · {selectedSlices.length} {selectedSlices.length === 1 ? "description" : "descriptions"}</Text>
+              <Text style={s.selectionSummaryAmount} numberOfLines={1}>{money(selectedAmount)} · {selectedSlices.length} {selectedSlices.length === 1 ? "description" : "descriptions"}</Text>
             </View>
             <Pressable onPress={() => setSelectedDescriptions(new Set())} accessibilityRole="button" accessibilityLabel="Clear selected descriptions" style={s.clearSelection}>
               <Text style={s.clearSelectionText}>Clear</Text>
@@ -552,7 +547,7 @@ export default function SpendingSummary() {
             <Text style={s.emptyText}>{periodExpenses.length === 0 ? "No expenses in this period yet." : "No descriptions match these filters."}</Text>
           </View>
         )}
-        renderItem={({ item }) => <DescriptionRow item={item} total={total} selected={selectedDescriptions.has(item.key)} onPress={() => toggleChartFilter(item.key)} C={C} />}
+        renderItem={({ item }) => <DescriptionRow item={item} total={total} selected={selectedDescriptions.has(item.key)} onPress={() => toggleChartFilter(item.key)} C={C} money={money} />}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         initialNumToRender={10}
@@ -569,16 +564,17 @@ function ChartEmpty({ C }: { C: ReturnType<typeof useBudget>["colors"] }) {
   return <Text style={s.chartEmpty}>No expenses in this period yet.</Text>;
 }
 
-function WeekdayChart({ data, C }: {
+function WeekdayChart({ data, C, money }: {
   data: { day: string; amount: number }[];
   C: ReturnType<typeof useBudget>["colors"];
+  money: (n: number) => string;
 }) {
   const s = useMemo(() => makeStyles(C), [C]);
   const maxAmount = Math.max(...data.map((item) => item.amount), 1);
   const peak = data.reduce((best, item) => item.amount > best.amount ? item : best, data[0]);
   return (
     <View style={s.weekdayChart}>
-      {peak?.amount > 0 && <Text style={s.weekdayInsight}>Highest spend: {peak.day} · {money.format(peak.amount)}</Text>}
+      {peak?.amount > 0 && <Text style={s.weekdayInsight}>Highest spend: {peak.day} · {money(peak.amount)}</Text>}
       {data.map((item) => {
         const isPeak = item.day === peak?.day && item.amount > 0;
         return (
@@ -587,7 +583,7 @@ function WeekdayChart({ data, C }: {
             <View style={s.weekdayTrack}>
               <View style={[s.weekdayFill, { width: `${item.amount > 0 ? Math.max(2, item.amount / maxAmount * 100) : 0}%`, backgroundColor: isPeak ? C.positive : C.accent }]} />
             </View>
-            <Text style={[s.weekdayAmount, isPeak && s.weekdayAmountPeak]} numberOfLines={1}>{money.format(item.amount)}</Text>
+            <Text style={[s.weekdayAmount, isPeak && s.weekdayAmountPeak]} numberOfLines={1}>{money(item.amount)}</Text>
           </View>
         );
       })}
@@ -595,10 +591,11 @@ function WeekdayChart({ data, C }: {
   );
 }
 
-function IncomeExpenseChart({ income, expenses, C }: {
+function IncomeExpenseChart({ income, expenses, C, money }: {
   income: number;
   expenses: number;
   C: ReturnType<typeof useBudget>["colors"];
+  money: (n: number) => string;
 }) {
   const s = useMemo(() => makeStyles(C), [C]);
   const maxAmount = Math.max(income, expenses, 1);
@@ -609,7 +606,7 @@ function IncomeExpenseChart({ income, expenses, C }: {
       <View style={s.cashFlowInsight}>
         <Ionicons name={net === 0 ? "remove-outline" : net > 0 ? "trending-up-outline" : "trending-down-outline"} size={16} color={net === 0 ? C.textSecondary : net > 0 ? C.positive : C.negative} />
         <Text style={[s.cashFlowInsightText, { color: net === 0 ? C.textSecondary : net > 0 ? C.positive : C.negative }]} numberOfLines={2}>
-          {net === 0 ? "Income and expenses are even" : net > 0 ? `Income exceeds expenses by ${money.format(net)}` : `Expenses exceed income by ${money.format(Math.abs(net))}`}
+          {net === 0 ? "Income and expenses are even" : net > 0 ? `Income exceeds expenses by ${money(net)}` : `Expenses exceed income by ${money(Math.abs(net))}`}
         </Text>
       </View>
       {([
@@ -619,7 +616,7 @@ function IncomeExpenseChart({ income, expenses, C }: {
         <View key={item.name} style={s.cashFlowRow}>
           <View style={s.cashFlowHeading}>
             <Text style={s.cashFlowName} numberOfLines={1}>{item.name} · {combined > 0 ? `${(item.amount / combined * 100).toFixed(0)}%` : "0%"} of flow</Text>
-            <Text style={s.cashFlowAmount}>{money.format(item.amount)}</Text>
+            <Text style={s.cashFlowAmount}>{money(item.amount)}</Text>
           </View>
           <View style={s.cashFlowTrack}>
             <View style={[s.cashFlowFill, { width: `${item.amount > 0 ? Math.max(2, item.amount / maxAmount * 100) : 0}%`, backgroundColor: item.color }]} />
@@ -630,10 +627,12 @@ function IncomeExpenseChart({ income, expenses, C }: {
   );
 }
 
-function CumulativeChart({ series, width, C }: {
+function CumulativeChart({ series, width, C, money, compactMoney }: {
   series: CumulativeSeries[];
   width: number;
   C: ReturnType<typeof useBudget>["colors"];
+  money: (n: number) => string;
+  compactMoney: (n: number) => string;
 }) {
   const s = useMemo(() => makeStyles(C), [C]);
   const maxValue = Math.max(...series.flatMap((item) => item.values), 1);
@@ -652,7 +651,7 @@ function CumulativeChart({ series, width, C }: {
           return (
             <Fragment key={index}>
               <Line x1={left} y1={y} x2={right} y2={y} stroke={C.hairline} strokeWidth={1} />
-              <SvgText x={left - 6} y={y + 3} textAnchor="end" fill={C.textTertiary} fontSize={8}>{compactPeso(amount)}</SvgText>
+              <SvgText x={left - 6} y={y + 3} textAnchor="end" fill={C.textTertiary} fontSize={8}>{compactMoney(amount)}</SvgText>
             </Fragment>
           );
         })}
@@ -680,7 +679,7 @@ function CumulativeChart({ series, width, C }: {
         {series.map((item, index) => (
           <View key={item.name} style={s.cumulativeLegendItem}>
             <View style={[s.legendDot, { backgroundColor: index === 0 ? C.accent : colorForIndex(index + 1) }]} />
-            <Text style={s.cumulativeLegendText}>{item.name}: {money.format(item.values[item.values.length - 1] ?? 0)}</Text>
+            <Text style={s.cumulativeLegendText}>{item.name}: {money(item.values[item.values.length - 1] ?? 0)}</Text>
           </View>
         ))}
       </View>
@@ -688,12 +687,13 @@ function CumulativeChart({ series, width, C }: {
   );
 }
 
-function DescriptionRow({ item, total, selected, onPress, C }: {
+function DescriptionRow({ item, total, selected, onPress, C, money }: {
   item: DescriptionSummary;
   total: number;
   selected: boolean;
   onPress: () => void;
   C: ReturnType<typeof useBudget>["colors"];
+  money: (n: number) => string;
 }) {
   const s = useMemo(() => makeStyles(C), [C]);
   const percent = total > 0 ? item.amount / total * 100 : 0;
@@ -703,7 +703,7 @@ function DescriptionRow({ item, total, selected, onPress, C }: {
       style={[s.descriptionRow, selected && s.descriptionRowSelected]}
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${item.name}, ${item.count} ${item.count === 1 ? "transaction" : "transactions"}, ${money.format(item.amount)}, ${formatPercent(percent)}`}
+      accessibilityLabel={`${item.name}, ${item.count} ${item.count === 1 ? "transaction" : "transactions"}, ${money(item.amount)}, ${formatPercent(percent)}`}
     >
       <View style={s.descriptionRowTop}>
         <View style={[s.legendDot, { backgroundColor: item.color }]} />
@@ -712,7 +712,7 @@ function DescriptionRow({ item, total, selected, onPress, C }: {
           <Text style={s.descriptionCount}>{item.count} {item.count === 1 ? "transaction" : "transactions"}</Text>
         </View>
         <View style={s.descriptionAmountWrap}>
-          <Text style={s.descriptionAmount} numberOfLines={1}>{money.format(item.amount)}</Text>
+          <Text style={s.descriptionAmount} numberOfLines={1}>{money(item.amount)}</Text>
           <Text style={s.descriptionPercent}>{formatPercent(percent)}</Text>
         </View>
       </View>
@@ -723,15 +723,15 @@ function DescriptionRow({ item, total, selected, onPress, C }: {
   );
 }
 
-function BarChart({ data, width, selectedKey, onSelect, C, period, formatValue = (amount: number) => money.format(amount), formatAxis = compactPeso }: {
+function BarChart({ data, width, selectedKey, onSelect, C, period, formatValue, formatAxis }: {
   data: BarDatum[];
   width: number;
   selectedKey: string | null;
   onSelect: (key: string) => void;
   C: ReturnType<typeof useBudget>["colors"];
   period: Period;
-  formatValue?: (amount: number) => string;
-  formatAxis?: (amount: number) => string;
+  formatValue: (amount: number) => string;
+  formatAxis: (amount: number) => string;
 }) {
   const maxAmount = Math.max(...data.map((item) => item.amount), 1);
   const left = 42;

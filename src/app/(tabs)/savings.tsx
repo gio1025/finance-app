@@ -15,27 +15,17 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useAuth } from "../../lib/auth/AuthContext";
-import { parseAmount, useBudget } from "../../lib/budget";
+import { CURRENCIES, parseAmount, useBudget } from "../../lib/budget";
 import type { Palette } from "../../lib/budget";
 import { SavingsGoal, useSavings } from "../../lib/savings";
 import { layout, SCREEN_INSET, space, type } from "../../lib/theme";
 import { EmptyState, PageHeader, ProgressTrack, SectionHeader } from "../../lib/ui";
 
-const pesoFormatter = new Intl.NumberFormat("en-PH", {
-  style: "currency",
-  currency: "PHP",
-  minimumFractionDigits: 2,
-  maximumFractionDigits: 2,
-});
-const amountInputFormatter = new Intl.NumberFormat("en-PH", {
+const amountInputFormatter = new Intl.NumberFormat(undefined, {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
 const MAX_AMOUNT = 9_999_999_999.99;
-
-function peso(amount: number) {
-  return pesoFormatter.format(amount);
-}
 
 function parseMoneyInput(input: string) {
   const parsed = parseAmount(input);
@@ -61,7 +51,8 @@ type FormMode =
   | { kind: "movement"; goal: SavingsGoal; direction: "add" | "withdraw" };
 
 export default function Savings() {
-  const { colors: C } = useBudget();
+  const { colors: C, money, symbol, currency } = useBudget();
+  const currencyName = CURRENCIES.find((c) => c.code === currency)?.name ?? currency;
   const { user } = useAuth();
   const {
     goals,
@@ -138,11 +129,11 @@ export default function Savings() {
       return;
     }
     if (formMode.direction === "add" && parsedAmount > availableBalance) {
-      setFormError(`You can add up to ${peso(Math.max(0, availableBalance))}.`);
+      setFormError(`You can add up to ${money(Math.max(0, availableBalance))}.`);
       return;
     }
     if (formMode.direction === "withdraw" && parsedAmount > formMode.goal.savedAmount) {
-      setFormError(`This goal holds ${peso(formMode.goal.savedAmount)}.`);
+      setFormError(`This goal holds ${money(formMode.goal.savedAmount)}.`);
       return;
     }
 
@@ -161,15 +152,15 @@ export default function Savings() {
   };
 
   const removeGoal = (goal: SavingsGoal) => {
-    const message = `Deleting “${goal.name}” will return ${peso(goal.savedAmount)} to your available balance and permanently remove its movement history.`;
+    const message = `Deleting “${goal.name}” will return ${money(goal.savedAmount)} to your available balance and permanently remove its movement history.`;
     const confirmed = () => {
       setDeletingId(goal.id);
       void deleteGoal(goal.id)
         .then((released) => {
           if (Platform.OS === "web" && typeof window !== "undefined") {
-            window.alert(`${peso(released)} returned to your available balance.`);
+            window.alert(`${money(released)} returned to your available balance.`);
           } else {
-            Alert.alert("Goal deleted", `${peso(released)} returned to your available balance.`);
+            Alert.alert("Goal deleted", `${money(released)} returned to your available balance.`);
           }
         })
         .catch((deleteError: unknown) => {
@@ -221,10 +212,10 @@ export default function Savings() {
           </View>
           <View style={s.summaryText}>
             <Text style={s.summaryLabel}>Total saved</Text>
-            <Text style={s.summaryAmount}>{peso(totalSaved)}</Text>
+            <Text style={s.summaryAmount}>{money(totalSaved)}</Text>
             <Text style={s.availableLabel}>
               {loaded
-                ? `Available balance · ${peso(availableBalance)}`
+                ? `Available balance · ${money(availableBalance)}`
                 : error ? "Available balance · Unavailable" : "Available balance · Loading"}
             </Text>
           </View>
@@ -265,7 +256,7 @@ export default function Savings() {
                   <View style={s.goalHeader}>
                     <View style={s.goalTitleWrap}>
                       <Text style={s.goalName} numberOfLines={2}>{goal.name}</Text>
-                      <Text style={s.goalSaved}>{peso(goal.savedAmount)}</Text>
+                      <Text style={s.goalSaved}>{money(goal.savedAmount)}</Text>
                     </View>
                     <View style={s.goalMenu}>
                       <Pressable
@@ -295,7 +286,7 @@ export default function Savings() {
                   {goal.target !== null && (
                     <View style={s.progressBlock}>
                       <View style={s.targetLine}>
-                        <Text style={s.targetText}>Target · {peso(goal.target)}</Text>
+                        <Text style={s.targetText}>Target · {money(goal.target)}</Text>
                         <Text style={s.targetText}>{Math.round(Math.min(progress, 1) * 100)}%</Text>
                       </View>
                       <ProgressTrack value={progress} />
@@ -350,7 +341,7 @@ export default function Savings() {
                               <Text style={s.movementDate}>{date}</Text>
                             </View>
                             <Text style={[s.movementAmount, added ? s.positiveText : s.negativeText]}>
-                              {added ? "+" : "−"}{peso(Math.abs(movement.amount))}
+                              {added ? "+" : "−"}{money(Math.abs(movement.amount))}
                             </Text>
                           </View>
                         );
@@ -407,17 +398,17 @@ export default function Savings() {
                         placeholderTextColor={C.textTertiary}
                         keyboardType="decimal-pad"
                         maxLength={14}
-                        accessibilityLabel="Target amount in Philippine pesos"
+                        accessibilityLabel={`Target amount in ${currencyName}`}
                       />
                     </>
                   ) : (
                     <>
                       <Text style={s.formDescription}>
                         {formMode.direction === "add"
-                          ? `Available balance: ${peso(availableBalance)}`
-                          : `Saved in this goal: ${peso(formMode.goal.savedAmount)}`}
+                          ? `Available balance: ${money(availableBalance)}`
+                          : `Saved in this goal: ${money(formMode.goal.savedAmount)}`}
                       </Text>
-                      <Text style={s.label}>Amount (₱)</Text>
+                      <Text style={s.label}>Amount ({symbol})</Text>
                       <TextInput
                         style={s.input}
                         value={amount}
@@ -427,7 +418,7 @@ export default function Savings() {
                         placeholderTextColor={C.textTertiary}
                         keyboardType="decimal-pad"
                         maxLength={18}
-                        accessibilityLabel="Amount in Philippine pesos"
+                        accessibilityLabel={`Amount in ${currencyName}`}
                       />
                     </>
                   )}

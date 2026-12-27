@@ -102,7 +102,7 @@ function TabNavigator() {
                    borderTopColor: C.hairline,
                    borderTopWidth: 1,
                    height: 56 + bottom,
-                   paddingTop: 4,
+                   paddingTop: 2,
                    paddingBottom: bottom,
                 }),
           },

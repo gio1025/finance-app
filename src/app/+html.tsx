@@ -46,6 +46,15 @@ export default function Root({ children }: PropsWithChildren) {
             outline-offset: 2px;
             border-radius: 12px;
           }
+          #transactions-scroll {
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+          }
+          #transactions-scroll::-webkit-scrollbar {
+            display: none;
+            width: 0;
+            height: 0;
+          }
         `}</style>
         {headNodes}
       </head>

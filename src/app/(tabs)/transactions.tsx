@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { memo, useCallback, useMemo, useRef, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -39,6 +39,19 @@ const spokenPesoFormatter = new Intl.NumberFormat("en-PH", {
 });
 const peso = (amount: number) => pesoFormatter.format(amount);
 const spokenPeso = (amount: number) => spokenPesoFormatter.format(amount);
+const typedDescriptionValue = (type: Entry["type"], name: string) => JSON.stringify({ kind: "typed-description", type, name });
+const parseTypedDescription = (value: string): { type: Entry["type"]; name: string } | null => {
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (
+      typeof parsed === "object" && parsed !== null &&
+      "kind" in parsed && parsed.kind === "typed-description" &&
+      "type" in parsed && (parsed.type === "income" || parsed.type === "expense") &&
+      "name" in parsed && typeof parsed.name === "string"
+    ) return { type: parsed.type, name: parsed.name };
+  } catch {}
+  return null;
+};
 
 const keyExtractor = (e: Entry) => e.id;
 
@@ -77,7 +90,17 @@ const DaySectionHeader = memo(function DaySectionHeader({
   );
 });
 
-export default function Transactions() {
+export default function TransactionsRoute() {
+  const params = useLocalSearchParams<{ categoryId?: string; period?: string }>();
+  const categoryId = Array.isArray(params.categoryId) ? params.categoryId[0] : params.categoryId;
+  const periodParam = Array.isArray(params.period) ? params.period[0] : params.period;
+  const period: DatePreset = periodParam === "thisMonth" || periodParam === "lastMonth" || periodParam === "all"
+    ? periodParam
+    : "all";
+  return <Transactions key={`${categoryId ?? "all"}-${period}`} initialCategoryId={categoryId ?? null} initialPeriod={period} />;
+}
+
+function Transactions({ initialCategoryId, initialPeriod }: { initialCategoryId: string | null; initialPeriod: DatePreset }) {
   const {
     sorted,
     tagMap,
@@ -94,18 +117,28 @@ export default function Transactions() {
   const [actionEntry, setActionEntry] = useState<Entry | null>(null);
   const [recurringEntry, setRecurringEntry] = useState<Entry | null>(null);
   const [showScrollToTop, setShowScrollToTop] = useState(false);
-  const [datePreset, setDatePreset] = useState<DatePreset>("all");
+  const [datePreset, setDatePreset] = useState<DatePreset>(initialPeriod);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [createdFromDate, setCreatedFromDate] = useState("");
   const [createdToDate, setCreatedToDate] = useState("");
-  const [typeFilter, setTypeFilter] = useState<"all" | "income" | "expense">("all");
   const [description, setDescription] = useState<string[]>([]);
+  const [categoryFilter, setCategoryFilter] = useState<string | null>(initialCategoryId);
+  const [typeFilter, setTypeFilter] = useState<"all" | "income" | "expense">(initialCategoryId ? "expense" : "all");
   const allDescriptions = useMemo(() => {
     const savedNames = new Set(savedDescriptions.map((s) => s.name));
-    const unique = new Set<string>();
-    sorted.forEach((entry) => unique.add(entry.title));
-    return Array.from(unique).filter((d) => !savedNames.has(d)).sort((a, b) => a.localeCompare(b));
+    const kinds = new Map<string, Set<Entry["type"]>>();
+    sorted.forEach((entry) => {
+      const name = entry.title.trim();
+      if (!name) return;
+      const current = kinds.get(name) ?? new Set<Entry["type"]>();
+      current.add(entry.type);
+      kinds.set(name, current);
+    });
+    return Array.from(kinds)
+      .filter(([name]) => !savedNames.has(name))
+      .flatMap(([name, types]) => Array.from(types).map((type) => ({ value: typedDescriptionValue(type, name), name, type })))
+      .sort((a, b) => a.name.localeCompare(b.name) || a.type.localeCompare(b.type));
   }, [sorted, savedDescriptions]);
 
   const dateRange = useMemo(() => {
@@ -132,29 +165,30 @@ export default function Transactions() {
 
   const filteredEntries = useMemo(() => {
     if (invalidDateRange) return [];
-    const queries = description.map((d) => d.trim().toLocaleLowerCase()).filter(Boolean);
+    const typedQueries = description.map(parseTypedDescription).filter((query): query is { type: Entry["type"]; name: string } => query !== null);
+    const textQueries = description.filter((query) => !parseTypedDescription(query)).map((query) => query.trim().toLocaleLowerCase()).filter(Boolean);
     const createdFromMs = createdFromDate ? new Date(createdFromDate + "T00:00:00").getTime() : null;
-    const createdToMs = createdToDate ? new Date(createdToDate + "T23:59:59").getTime() : null;
+    const createdToMs = createdToDate ? new Date(createdToDate + "T23:59:59.999").getTime() : null;
     return sorted.filter((entry) => {
       const date = entryDate(entry);
       if (dateRange.from && date < dateRange.from) return false;
       if (dateRange.to && date > dateRange.to) return false;
       if (typeFilter !== "all" && entry.type !== typeFilter) return false;
+      if (categoryFilter === "uncategorized" && entry.tagId) return false;
+      if (categoryFilter && categoryFilter !== "uncategorized" && entry.tagId !== categoryFilter) return false;
       if (createdFromMs !== null && entry.createdAt < createdFromMs) return false;
       if (createdToMs !== null && entry.createdAt > createdToMs) return false;
-      if (queries.length === 0) return true;
-      if (queries.some((q) => entry.title.toLocaleLowerCase().includes(q))) return true;
-      if (entry.tagId) {
-        const tagName = tagMap.get(entry.tagId)?.name;
-        if (tagName && queries.some((q) => tagName.toLocaleLowerCase().includes(q))) return true;
-      }
-      return false;
+      if (typedQueries.length === 0 && textQueries.length === 0) return true;
+      const tagName = entry.tagId ? tagMap.get(entry.tagId)?.name?.toLocaleLowerCase() : undefined;
+      const matches = (query: string) => entry.title.toLocaleLowerCase().includes(query) || !!tagName?.includes(query);
+      return typedQueries.some((query) => entry.type === query.type && matches(query.name.toLocaleLowerCase())) || textQueries.some(matches);
     });
   }, [
     sorted,
     invalidDateRange,
     dateRange,
     typeFilter,
+    categoryFilter,
     description,
     tagMap,
     createdFromDate,
@@ -198,10 +232,9 @@ export default function Transactions() {
 
   const renderItem: SectionListRenderItem<Entry, Section> = useCallback(
     ({ item, index, section }) => {
-      const isFirst = index === 0;
       const isLast = index === section.data.length - 1;
       return (
-      <View style={[s.dayCardRow, isFirst && s.dayCardFirst, isLast && s.dayCardLast]}>
+      <View style={[s.dayRow, isLast && s.dayRowLast]}>
         <EntryRow
           item={item}
           tag={item.tagId ? tagMap.get(item.tagId) : undefined}
@@ -241,6 +274,7 @@ export default function Transactions() {
     setDatePreset("all");
     setTypeFilter("all");
     setDescription([]);
+    setCategoryFilter(null);
   }, []);
 
   const toggleDescription = useCallback((value: string) => {
@@ -259,11 +293,17 @@ export default function Transactions() {
           accessibilityRole="status"
           accessibilityLabel={`Total ${spokenPeso(Math.abs(total))}`}
         >
-          <Text style={s.totalLabel}>Total balance</Text>
+          <Text style={s.totalLabel}>Filtered total</Text>
           <Text style={[s.totalAmount, total >= 0 ? s.totalPositive : s.totalNegative]} numberOfLines={1} adjustsFontSizeToFit>
             {total >= 0 ? "+" : "-"}{peso(Math.abs(total))}
           </Text>
         </View>
+        {!!categoryFilter && (
+          <Pressable style={s.categoryNotice} onPress={() => setCategoryFilter(null)} accessibilityRole="button" accessibilityLabel="Clear category filter">
+            <Text style={s.categoryNoticeText}>{categoryFilter === "uncategorized" ? "Uncategorized expenses" : `${tagMap.get(categoryFilter)?.name ?? "Category"} expenses`}</Text>
+            <Text style={s.categoryNoticeAction}>Clear</Text>
+          </Pressable>
+        )}
         <ActivityFilters
           fromDate={fromDate}
           toDate={toDate}
@@ -301,6 +341,8 @@ export default function Transactions() {
       allDescriptions,
       toggleDescription,
       clearFilters,
+      categoryFilter,
+      tagMap,
     ]
   );
 
@@ -334,6 +376,7 @@ export default function Transactions() {
         <View style={s.listContainer}>
           <SectionList<Entry, Section>
             ref={listRef}
+            nativeID="transactions-scroll"
             style={s.list}
             showsVerticalScrollIndicator={false}
             sections={sections}
@@ -342,6 +385,7 @@ export default function Transactions() {
             renderSectionHeader={renderSectionHeader}
             stickySectionHeadersEnabled
             ListHeaderComponent={header}
+            ListHeaderComponentStyle={{ zIndex: 30, elevation: 30 }}
             ListEmptyComponent={emptyComponent}
             onScroll={(event) => {
               const shouldShow = event.nativeEvent.contentOffset.y > 240;
@@ -452,8 +496,8 @@ const makeStyles = (C: Palette) =>
       fontSize: 14,
       fontWeight: "700",
     },
-    inset: { paddingHorizontal: SCREEN_INSET },
-    header: { paddingHorizontal: space.lg, paddingTop: space.xl, gap: space.lg },
+    inset: { paddingHorizontal: space.lg },
+    header: { position: "relative", zIndex: 20, paddingHorizontal: space.lg, paddingTop: space.lg, gap: space.md },
     titleRow: {
       minHeight: 36,
       flexDirection: "row",
@@ -464,9 +508,13 @@ const makeStyles = (C: Palette) =>
     title: { ...type.title, color: C.textPrimary },
     entryCount: { fontSize: 13, fontWeight: "600", color: C.textSecondary },
     totalCard: {
-      alignItems: "flex-start",
-      padding: space.xl,
-      gap: space.sm,
+      minHeight: 72,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingHorizontal: space.lg,
+      paddingVertical: space.md,
+      gap: space.md,
       borderRadius: 20,
       borderWidth: 1,
       borderColor: "#464B44",
@@ -474,19 +522,22 @@ const makeStyles = (C: Palette) =>
     },
     totalLabel: { fontSize: 14, fontWeight: "600", color: C.textSecondary },
     totalAmount: {
-      width: "100%",
-      fontSize: 32,
-      lineHeight: 38,
+      maxWidth: "68%",
+      fontSize: 25,
+      lineHeight: 31,
       fontWeight: "700",
       fontVariant: ["tabular-nums"],
     },
     totalPositive: { color: C.income },
     totalNegative: { color: C.expense },
+    categoryNotice: { minHeight: 40, flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingHorizontal: space.md, borderRadius: 12, borderWidth: 1, borderColor: C.hairline, backgroundColor: C.surface },
+    categoryNoticeText: { fontSize: 13, fontWeight: "600", color: C.textPrimary },
+    categoryNoticeAction: { fontSize: 13, fontWeight: "600", color: C.accent },
     // Sticky day header: solid canvas so rows never show through
     dayWrap: {
       backgroundColor: C.canvas,
-      paddingHorizontal: space.lg,
-      paddingTop: space.lg,
+      paddingHorizontal: space.xl,
+      paddingTop: space.md,
       paddingBottom: space.sm,
       flexDirection: "row",
       alignItems: "center",
@@ -504,25 +555,6 @@ const makeStyles = (C: Palette) =>
     },
     dayTotalPositive: { color: C.income },
     dayTotalNegative: { color: C.expense },
-    dayCardRow: {
-      marginHorizontal: space.lg,
-      paddingHorizontal: space.sm,
-      borderLeftWidth: 1,
-      borderRightWidth: 1,
-      borderColor: "#464B44",
-      backgroundColor: C.surface,
-    },
-    dayCardFirst: {
-      paddingTop: space.xs,
-      borderTopWidth: 1,
-      borderTopLeftRadius: 18,
-      borderTopRightRadius: 18,
-    },
-    dayCardLast: {
-      paddingBottom: space.xs,
-      marginBottom: space.sm,
-      borderBottomWidth: 1,
-      borderBottomLeftRadius: 18,
-      borderBottomRightRadius: 18,
-    },
+    dayRow: { paddingHorizontal: space.xl },
+    dayRowLast: { marginBottom: space.md },
   });

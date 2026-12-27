@@ -1,5 +1,6 @@
 import { useRouter } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { AppIcon } from "../../lib/AppIcon";
 import { useMemo, useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -195,7 +196,18 @@ export default function Home() {
       <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={[s.scroll, desktop && s.desktopScroll]}>
         <View style={s.brandHeader}>
           <BrandLockup markSize={40} />
-          <Text style={s.headerDate}>{dateLine}</Text>
+          <View style={s.headerActions}>
+            <Text style={s.headerDate}>{dateLine}</Text>
+            <Pressable
+              onPress={() => router.push("/(tabs)/settings")}
+              style={s.settingsButton}
+              accessibilityRole="button"
+              accessibilityLabel="Settings"
+              aria-label="Settings"
+            >
+              <AppIcon name="settings" size={24} color={C.textPrimary} />
+            </Pressable>
+          </View>
         </View>
 
         <View style={[s.columns, desktop && s.desktopColumns]}>
@@ -369,8 +381,9 @@ const makeStyles = (C: Palette) =>
       gap: space.md,
       marginBottom: space.xl,
     },
+    headerActions: { flexDirection: "row", alignItems: "center", gap: space.xs, marginLeft: "auto" },
+    settingsButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22 },
     headerDate: {
-      marginLeft: "auto",
       ...type.caption,
       fontWeight: "500",
       color: C.textPrimary,

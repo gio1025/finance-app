@@ -66,9 +66,9 @@ const THEMES = [
 const NAV_LABELS: Record<NavItem, string> = {
   index: "Home",
   transactions: "Transactions",
+  summary: "Spending summary",
   add: "Add transaction",
   savings: "Savings",
-  settings: "Settings",
 };
 const QUICK_LOGIN_SETUP_STEPS = [
   { key: "pin", label: "Passcode", icon: "lock-closed" },
@@ -993,7 +993,7 @@ export default function Settings() {
                   <Ionicons name="close" size={26} color={C.muted} />
                 </Pressable>
               </View>
-              {importError && (
+              {!!importError && (
                 <View style={s.importErrorWrap}>
                   <Text style={s.importErrorText}>{importError}</Text>
                 </View>

@@ -14,7 +14,7 @@ import type { SavedDescription } from "./budget";
 import { showDate, useBudget } from "./budget";
 import { DateField } from "./Pickers";
 import { Chip } from "./ui";
-import { layout } from "./theme";
+import { layout, space } from "./theme";
 
 export type DatePreset = "all" | "today" | "last7" | "thisMonth" | "lastMonth" | "custom";
 type Props = {
@@ -24,7 +24,7 @@ type Props = {
   type: "all" | "income" | "expense";
   description: string[];
   savedDescriptions: SavedDescription[];
-  allDescriptions: string[];
+  allDescriptions: { value: string; name: string; type: "income" | "expense" }[];
   onDatePresetChange: (value: DatePreset) => void;
   onFromDateChange: (value: string) => void;
   onToDateChange: (value: string) => void;
@@ -69,7 +69,7 @@ function ActivityFilters({
   const { colors: C } = useBudget();
   const s = useMemo(() => makeStyles(C), [C]);
   const { width } = useWindowDimensions();
-  const stackFields = width < 440;
+  const stackFields = width < 360;
   const [dropdown, setDropdown] = useState<Dropdown>(null);
   const [expanded, setExpanded] = useState(false);
   const [allDescriptionsOpen, setAllDescriptionsOpen] = useState(false);
@@ -78,10 +78,8 @@ function ActivityFilters({
   const invalidRange = !!fromDate && !!toDate && fromDate > toDate;
   const typeName = type === "all" ? "All types" : type === "income" ? "Income" : "Expense";
   const filteredAllDescriptions = allDescriptions.filter((d) =>
-    d.toLocaleLowerCase().includes(allDescSearch.toLocaleLowerCase())
+    d.name.toLocaleLowerCase().includes(allDescSearch.toLocaleLowerCase())
   );
-  const hasFilters =
-    datePreset !== "all" || type !== "all" || description.length > 0 || !!createdFromDate || !!createdToDate;
   const activeFilterCount =
     Number(datePreset !== "all") +
     Number(type !== "all") +
@@ -95,32 +93,27 @@ function ActivityFilters({
         ? DATE_PRESET_LABELS[datePreset]
         : "",
     type !== "all" ? typeName : "",
-    description.length > 0 ? `Description: ${description.join(", ")}` : "",
+    description.length > 0
+      ? `Description: ${description.map((value) => {
+          const option = allDescriptions.find((item) => item.value === value);
+          return option ? `${option.name} (${option.type})` : value;
+        }).join(", ")}`
+      : "",
     (createdFromDate || createdToDate) &&
       `Added ${createdFromDate ? showDate(createdFromDate) : "Any date"} – ${createdToDate ? showDate(createdToDate) : "Any date"}`,
   ].filter(Boolean);
 
-  const options: { value: string; label: string; key?: string }[] =
-    dropdown === "descriptions"
-      ? savedDescriptions.map((saved) => ({
-          key: saved.id,
-          value: saved.name,
-          label: `${saved.name}${saved.type === "both" ? "" : ` (${saved.type})`}`,
-        }))
-      : [
-          { value: "all", label: "All types" },
-          { value: "income", label: "Income" },
-          { value: "expense", label: "Expense" },
-        ];
+  const options = savedDescriptions.map((saved) => ({
+    key: saved.id,
+    value: saved.name,
+    label: saved.name,
+    kind: saved.type === "both" ? "Both" : saved.type === "income" ? "Income" : "Expense",
+  }));
 
   const select = (value: string) => {
     if (dropdown === "descriptions") {
       onDescriptionChange(value);
       // Keep dropdown open for multi-select
-    }
-    if (dropdown === "type") {
-      onTypeChange(value as Props["type"]);
-      setDropdown(null);
     }
   };
 
@@ -198,14 +191,9 @@ function ActivityFilters({
 
       {expanded && (
         <View style={s.advanced}>
-          {hasFilters && (
-            <Pressable style={s.resetAll} onPress={onClear} accessibilityRole="button">
-              <Text style={s.clear}>Reset all</Text>
-            </Pressable>
-          )}
           <View style={s.field}>
             <Text style={s.label}>Transaction date</Text>
-            <View style={s.presets}>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={s.presets}>
               {([
                 ["all", "Any time"],
                 ["today", "Today"],
@@ -221,17 +209,17 @@ function ActivityFilters({
                   onPress={() => onDatePresetChange(value)}
                 />
               ))}
-            </View>
+            </ScrollView>
             {datePreset === "custom" && (
               <View style={s.customRange}>
-                <View style={s.dateRow}>
-                  <View style={s.dateField}>
+                <View style={[s.dateRow, stackFields && s.stackedDateFields]}>
+                  <View style={[s.dateField, !stackFields && s.dateFieldWide]}>
                     <Text style={s.hint}>From</Text>
                     <View style={s.dateControl}>
                       <DateField value={fromDate} onChange={onFromDateChange} compact />
                     </View>
                   </View>
-                  <View style={s.dateField}>
+                  <View style={[s.dateField, !stackFields && s.dateFieldWide]}>
                     <Text style={s.hint}>To</Text>
                     <View style={s.dateControl}>
                       <DateField value={toDate} onChange={onToDateChange} compact />
@@ -258,14 +246,14 @@ function ActivityFilters({
 
           <View style={s.field}>
             <Text style={s.label}>Added on</Text>
-            <View style={s.dateRow}>
-              <View style={s.dateField}>
+            <View style={[s.dateRow, stackFields && s.stackedDateFields]}>
+              <View style={[s.dateField, !stackFields && s.dateFieldWide]}>
                 <Text style={s.hint}>From</Text>
                 <View style={s.dateControl}>
                   <DateField value={createdFromDate} onChange={onCreatedFromDateChange} compact />
                 </View>
               </View>
-              <View style={s.dateField}>
+              <View style={[s.dateField, !stackFields && s.dateFieldWide]}>
                 <Text style={s.hint}>To</Text>
                 <View style={s.dateControl}>
                   <DateField value={createdToDate} onChange={onCreatedToDateChange} compact />
@@ -285,43 +273,63 @@ function ActivityFilters({
                 <Text style={s.clearRangeText}>Clear added date range</Text>
               </Pressable>
             )}
-            {createdFromDate && createdToDate && createdFromDate > createdToDate && (
+            {!!createdFromDate && !!createdToDate && createdFromDate > createdToDate && (
               <Text style={s.error}>The start date must be on or before the end date.</Text>
             )}
           </View>
 
           <View style={[s.dropdownRow, stackFields && s.stackedFields]}>
-            <View style={s.field}>
+            <View style={[s.field, s.fieldFlexible, s.typeField]}>
               <Text style={s.label}>Transaction type</Text>
               <Pressable
                 style={s.dropdown}
-                onPress={() => setDropdown("type")}
+                onPress={() => setDropdown((current) => current === "type" ? null : "type")}
                 accessibilityRole="button"
                 accessibilityLabel={`Transaction type: ${typeName}`}
+                accessibilityState={{ expanded: dropdown === "type" }}
               >
                 <Text style={s.dropdownText} numberOfLines={1}>{typeName}</Text>
-                <Ionicons name="chevron-down" size={18} color={C.textSecondary} />
+                <Ionicons name={dropdown === "type" ? "chevron-up" : "chevron-down"} size={18} color={C.textSecondary} />
               </Pressable>
+              {dropdown === "type" && (
+                <View style={s.dropdownOptions} accessibilityLabel="Transaction type options">
+                  {([ ["all", "All types"], ["income", "Income"], ["expense", "Expense"] ] as const).map(([value, label]) => {
+                    const selected = value === type;
+                    return (
+                      <Pressable
+                        key={value}
+                        style={s.option}
+                        onPress={() => {
+                          onTypeChange(value);
+                          setDropdown(null);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                      >
+                        <Text style={[s.optionText, selected && s.optionSelected]}>{label}</Text>
+                        {selected && <Ionicons name="checkmark" size={20} color={C.accent} />}
+                      </Pressable>
+                    );
+                  })}
+                </View>
+              )}
             </View>
           </View>
         </View>
       )}
 
       <Modal
-        visible={dropdown !== null}
+        visible={dropdown === "descriptions"}
         transparent
         animationType="fade"
         onRequestClose={() => setDropdown(null)}
       >
         <Pressable style={s.backdrop} onPress={() => setDropdown(null)}>
           <Pressable style={s.menu} onPress={() => {}}>
-            <Text style={s.menuTitle}>{dropdown === "descriptions" ? "Saved descriptions" : "Transaction type"}</Text>
+            <Text style={s.menuTitle}>Saved descriptions</Text>
             <ScrollView keyboardShouldPersistTaps="handled">
               {options.map((option) => {
-                const selected =
-                  dropdown === "descriptions"
-                    ? description.includes(option.value)
-                    : option.value === type;
+                const selected = description.includes(option.value);
                 return (
                   <Pressable
                     key={option.key ?? option.value}
@@ -330,7 +338,10 @@ function ActivityFilters({
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
                   >
-                    <Text style={[s.optionText, selected && s.optionSelected]}>{option.label}</Text>
+                    <View style={s.optionLabels}>
+                      <Text style={[s.optionText, selected && s.optionSelected]} numberOfLines={1}>{option.label}</Text>
+                      {!!option.kind && <Text style={s.optionKind}>{option.kind}</Text>}
+                    </View>
                     {selected && <Ionicons name="checkmark" size={20} color={C.accent} />}
                   </Pressable>
                 );
@@ -367,16 +378,20 @@ function ActivityFilters({
             </View>
             <ScrollView keyboardShouldPersistTaps="handled">
               {filteredAllDescriptions.map((desc) => {
-                const selected = description.includes(desc);
+                const selected = description.includes(desc.value);
                 return (
                   <Pressable
-                    key={desc}
+                    key={desc.value}
                     style={s.option}
-                    onPress={() => onDescriptionChange(desc)}
+                    onPress={() => onDescriptionChange(desc.value)}
                     accessibilityRole="button"
                     accessibilityState={{ selected }}
+                    accessibilityLabel={`${desc.name}, ${desc.type}`}
                   >
-                    <Text style={[s.optionText, selected && s.optionSelected]}>{desc}</Text>
+                    <View style={s.optionLabels}>
+                      <Text style={[s.optionText, selected && s.optionSelected]} numberOfLines={1}>{desc.name}</Text>
+                      <Text style={s.optionKind}>{desc.type === "income" ? "Income" : "Expense"}</Text>
+                    </View>
                     {selected && <Ionicons name="checkmark" size={20} color={C.accent} />}
                   </Pressable>
                 );
@@ -397,6 +412,9 @@ function ActivityFilters({
 const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
   StyleSheet.create({
     card: {
+      position: "relative",
+      zIndex: 20,
+      elevation: 20,
       padding: 8,
       marginBottom: 0,
       gap: 10,
@@ -458,28 +476,35 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
     },
     summaryRow: { flexDirection: "row", alignItems: "center", gap: 10 },
     summary: { flex: 1, fontSize: 12, color: C.textSecondary },
-    advanced: { gap: 14, paddingTop: 4 },
-    resetAll: { alignSelf: "flex-end" },
+    advanced: { gap: space.xl, paddingTop: 4 },
     title: { fontSize: 15, fontWeight: "700", color: C.textPrimary },
     clear: { fontSize: 13, fontWeight: "600", color: C.accent },
-    field: { flex: 1, minWidth: 0, gap: 6 },
+    field: { minWidth: 0, gap: 8 },
+    fieldFlexible: { flex: 1 },
     label: { fontSize: 12, fontWeight: "600", color: C.textSecondary },
     hint: { fontSize: 11, color: C.textSecondary },
-    dateRow: { flexDirection: "row", gap: 8 },
+    dateRow: { flexDirection: "row", alignItems: "flex-start", gap: space.md },
     customRange: {
       padding: 10,
-      gap: 8,
+      gap: space.md,
       borderRadius: 12,
       borderWidth: 1,
       borderColor: "#464B44",
       backgroundColor: C.canvas,
+      shadowColor: C.ink,
+      shadowOffset: { width: 0, height: 5 },
+      shadowOpacity: 0.2,
+      shadowRadius: 8,
     },
     stackedFields: { flexDirection: "column" },
-    dateField: { flex: 1, minWidth: 0, gap: 4 },
-    dateControl: { flex: 1, flexDirection: "row", alignItems: "center", gap: 4 },
+    stackedDateFields: { flexDirection: "column", alignItems: "stretch" },
+    dateField: { minWidth: 0, gap: 8 },
+    dateFieldWide: { flex: 1 },
+    dateControl: { width: "100%", minHeight: 44, flexDirection: "row", alignItems: "center", gap: 4 },
     clearRange: { flexDirection: "row", alignItems: "center", alignSelf: "flex-end", gap: 4 },
     clearRangeText: { fontSize: 12, fontWeight: "600", color: C.accent },
     dropdownRow: { flexDirection: "row", gap: 8 },
+    typeField: { position: "relative", zIndex: 20 },
     dropdown: {
       minHeight: 44,
       flexDirection: "row",
@@ -493,6 +518,19 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       backgroundColor: C.canvas,
     },
     dropdownText: { flex: 1, minWidth: 0, fontSize: 14, color: C.textPrimary },
+    dropdownOptions: {
+      position: "absolute",
+      top: 70,
+      left: 0,
+      right: 0,
+      zIndex: 30,
+      elevation: 8,
+      paddingHorizontal: 10,
+      borderRadius: 10,
+      borderWidth: 1,
+      borderColor: "#464B44",
+      backgroundColor: C.canvas,
+    },
     search: {
       minHeight: 44,
       flexDirection: "row",
@@ -515,7 +553,7 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       borderColor: "#464B44",
       backgroundColor: C.canvas,
     },
-    presets: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+    presets: { flexDirection: "row", gap: 8, paddingRight: 2 },
     error: { fontSize: 12, color: C.negative },
     backdrop: {
       flex: 1,
@@ -541,7 +579,9 @@ const makeStyles = (C: ReturnType<typeof useBudget>["colors"]) =>
       borderBottomWidth: StyleSheet.hairlineWidth,
       borderBottomColor: "#464B44",
     },
-    optionText: { fontSize: 15, color: C.textPrimary },
+    optionLabels: { flex: 1, minWidth: 0, flexDirection: "row", alignItems: "center", gap: 8 },
+    optionText: { flex: 1, minWidth: 0, fontSize: 15, color: C.textPrimary },
+    optionKind: { fontSize: 12, fontWeight: "600", color: C.textSecondary },
     optionSelected: { fontWeight: "700", color: C.accent },
   });
 

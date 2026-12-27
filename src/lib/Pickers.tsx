@@ -388,8 +388,8 @@ const makeStyles = (C: Palette) =>
       minHeight: 52,
     },
     compactField: { flex: 1, minWidth: 0, minHeight: 44, gap: 4, paddingHorizontal: 8 },
-    compactFieldText: { fontSize: 13 },
-    fieldText: { flex: 1, fontSize: 17, color: C.ink, fontVariant: ["tabular-nums"] },
+    compactFieldText: { minWidth: 0, fontSize: 12 },
+    fieldText: { flex: 1, minWidth: 0, fontSize: 17, color: C.ink, fontVariant: ["tabular-nums"] },
 
     // sheet
     backdrop: { flex: 1, backgroundColor: "rgba(0,0,0,0.6)", justifyContent: "flex-end" },

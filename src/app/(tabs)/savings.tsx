@@ -27,6 +27,10 @@ const pesoFormatter = new Intl.NumberFormat("en-PH", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
 });
+const amountInputFormatter = new Intl.NumberFormat("en-PH", {
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
 const MAX_AMOUNT = 9_999_999_999.99;
 
 function peso(amount: number) {
@@ -36,6 +40,20 @@ function peso(amount: number) {
 function parseMoneyInput(input: string) {
   const parsed = parseAmount(input);
   return Number.isFinite(parsed) ? Math.round((parsed + Number.EPSILON) * 100) / 100 : NaN;
+}
+
+function groupMoneyInput(input: string) {
+  const normalized = input.replace(/[^\d.]/g, "");
+  const decimalPosition = normalized.indexOf(".");
+  const whole = decimalPosition === -1 ? normalized : normalized.slice(0, decimalPosition);
+  const fraction = decimalPosition === -1 ? "" : normalized.slice(decimalPosition + 1).replace(/\./g, "").slice(0, 2);
+  const groupedWhole = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  return decimalPosition === -1 ? groupedWhole : `${groupedWhole}.${fraction}`;
+}
+
+function formatMoneyInput(input: string) {
+  const parsed = parseMoneyInput(input);
+  return Number.isFinite(parsed) ? amountInputFormatter.format(parsed) : input;
 }
 
 type FormMode =
@@ -360,76 +378,81 @@ export default function Savings() {
             style={s.modalPosition}
           >
             <Pressable style={s.formCard} onPress={() => {}}>
-              <Text style={s.formTitle}>
-                {formMode?.kind === "goal"
-                  ? formMode.goal ? "Edit goal" : "New savings goal"
-                  : formMode?.direction === "add" ? "Add money" : "Withdraw money"}
-              </Text>
-              {formMode?.kind === "goal" ? (
+              {formMode && (
                 <>
-                  <Text style={s.label}>Goal name</Text>
-                  <TextInput
-                    style={s.input}
-                    value={name}
-                    onChangeText={setName}
-                    placeholder="e.g. Emergency fund"
-                    placeholderTextColor={C.textTertiary}
-                    maxLength={80}
-                    returnKeyType="next"
-                    accessibilityLabel="Goal name"
-                  />
-                  <Text style={s.label}>Target amount (optional)</Text>
-                  <TextInput
-                    style={s.input}
-                    value={target}
-                    onChangeText={(text) => setTarget(text.replace(/[^\d.,]/g, ""))}
-                    placeholder="0.00"
-                    placeholderTextColor={C.textTertiary}
-                    keyboardType="decimal-pad"
-                    maxLength={14}
-                    accessibilityLabel="Target amount in Philippine pesos"
-                  />
-                </>
-              ) : (
-                <>
-                  <Text style={s.formDescription}>
-                    {formMode?.kind === "movement" && formMode.direction === "add"
-                      ? `Available balance: ${peso(availableBalance)}`
-                      : `Saved in this goal: ${peso(formMode?.kind === "movement" ? formMode.goal.savedAmount : 0)}`}
+                  <Text style={s.formTitle}>
+                    {formMode.kind === "goal"
+                      ? formMode.goal ? "Edit goal" : "New savings goal"
+                      : formMode.direction === "add" ? "Add money" : "Withdraw money"}
                   </Text>
-                  <Text style={s.label}>Amount (₱)</Text>
-                  <TextInput
-                    style={s.input}
-                    value={amount}
-                    onChangeText={(text) => setAmount(text.replace(/[^\d.,]/g, ""))}
-                    placeholder="0.00"
-                    placeholderTextColor={C.textTertiary}
-                    keyboardType="decimal-pad"
-                    maxLength={14}
-                    accessibilityLabel="Amount in Philippine pesos"
-                  />
+                  {formMode.kind === "goal" ? (
+                    <>
+                      <Text style={s.label}>Goal name</Text>
+                      <TextInput
+                        style={s.input}
+                        value={name}
+                        onChangeText={setName}
+                        placeholder="e.g. Emergency fund"
+                        placeholderTextColor={C.textTertiary}
+                        maxLength={80}
+                        returnKeyType="next"
+                        accessibilityLabel="Goal name"
+                      />
+                      <Text style={s.label}>Target amount (optional)</Text>
+                      <TextInput
+                        style={s.input}
+                        value={target}
+                        onChangeText={(text) => setTarget(text.replace(/[^\d.,]/g, ""))}
+                        placeholder="0.00"
+                        placeholderTextColor={C.textTertiary}
+                        keyboardType="decimal-pad"
+                        maxLength={14}
+                        accessibilityLabel="Target amount in Philippine pesos"
+                      />
+                    </>
+                  ) : (
+                    <>
+                      <Text style={s.formDescription}>
+                        {formMode.direction === "add"
+                          ? `Available balance: ${peso(availableBalance)}`
+                          : `Saved in this goal: ${peso(formMode.goal.savedAmount)}`}
+                      </Text>
+                      <Text style={s.label}>Amount (₱)</Text>
+                      <TextInput
+                        style={s.input}
+                        value={amount}
+                        onChangeText={(text) => setAmount(groupMoneyInput(text))}
+                        onBlur={() => setAmount((current) => current.trim() ? formatMoneyInput(current) : "")}
+                        placeholder="0.00"
+                        placeholderTextColor={C.textTertiary}
+                        keyboardType="decimal-pad"
+                        maxLength={18}
+                        accessibilityLabel="Amount in Philippine pesos"
+                      />
+                    </>
+                  )}
+                  {!!formError && <Text style={s.formError}>{formError}</Text>}
+                  <View style={s.formActions}>
+                    <Pressable
+                      style={s.cancelButton}
+                      onPress={() => setFormMode(null)}
+                      disabled={busy}
+                      accessibilityRole="button"
+                    >
+                      <Text style={s.cancelText}>Cancel</Text>
+                    </Pressable>
+                    <Pressable
+                      style={[s.saveButton, busy && s.disabled]}
+                      onPress={() => void saveForm()}
+                      disabled={busy}
+                      accessibilityRole="button"
+                      accessibilityState={{ busy }}
+                    >
+                      {busy ? <ActivityIndicator color={C.onAccent} /> : <Text style={s.saveText}>Save</Text>}
+                    </Pressable>
+                  </View>
                 </>
               )}
-              {!!formError && <Text style={s.formError}>{formError}</Text>}
-              <View style={s.formActions}>
-                <Pressable
-                  style={s.cancelButton}
-                  onPress={() => setFormMode(null)}
-                  disabled={busy}
-                  accessibilityRole="button"
-                >
-                  <Text style={s.cancelText}>Cancel</Text>
-                </Pressable>
-                <Pressable
-                  style={[s.saveButton, busy && s.disabled]}
-                  onPress={() => void saveForm()}
-                  disabled={busy}
-                  accessibilityRole="button"
-                  accessibilityState={{ busy }}
-                >
-                  {busy ? <ActivityIndicator color={C.onAccent} /> : <Text style={s.saveText}>Save</Text>}
-                </Pressable>
-              </View>
             </Pressable>
           </KeyboardAvoidingView>
         </Pressable>

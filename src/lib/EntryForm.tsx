@@ -20,11 +20,18 @@ import { Chip, Hairline, PrimaryButton, TextButton } from "./ui";
 
 type Props = { editing: Entry | null; onDone: () => void };
 
-function formatAmountInput(input: string) {
-  return input
+function formatExpressionInput(input: string) {
+  const normalized = input
     .replace(/[^\d.,+\-*/×÷xX()\s]/g, "")
     .replace(/[×xX]/g, "*")
     .replace(/[÷]/g, "/");
+  return normalized.replace(/[\d][\d.,]*/g, (number) => {
+    const dotIndex = number.indexOf(".");
+    const integer = number.slice(0, dotIndex < 0 ? number.length : dotIndex).replace(/[,.]/g, "");
+    const fraction = dotIndex < 0 ? "" : number.slice(dotIndex + 1).replace(/[,.]/g, "");
+    const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+    return `${grouped || (dotIndex >= 0 ? "0" : "")}${dotIndex >= 0 ? `.${fraction}` : ""}`;
+  });
 }
 
 function EntryForm({ editing, onDone }: Props) {
@@ -51,7 +58,7 @@ function EntryForm({ editing, onDone }: Props) {
           .join(" · ")
       : ""
   );
-  const [amount, setAmount] = useState(editing ? String(editing.amount) : "");
+  const [amount, setAmount] = useState(editing ? formatExpressionInput(String(editing.amount)) : "");
   const [date, setDate] = useState(editing ? entryDate(editing) : toDateStr(new Date()));
   const [time, setTime] = useState(
     editing ? editing.time ?? toTimeStr(new Date(editing.createdAt)) : toTimeStr(new Date())
@@ -144,7 +151,7 @@ function EntryForm({ editing, onDone }: Props) {
             keyboardType="default"
             selectionColor={C.accent}
             value={amount}
-            onChangeText={(text) => setAmount(formatAmountInput(text))}
+            onChangeText={(text) => setAmount(formatExpressionInput(text))}
             accessibilityLabel="Amount"
           />
         </View>

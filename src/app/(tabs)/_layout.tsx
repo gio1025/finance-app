@@ -1,23 +1,16 @@
-import { Ionicons } from "@expo/vector-icons";
 import { Tabs } from "expo-router";
-import { ComponentProps, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, ColorValue, Platform, Text, View, useWindowDimensions } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { AppIcon } from "../../lib/AppIcon";
+import type { AppIconName } from "../../lib/AppIcon";
 import { useBudget } from "../../lib/budget";
 import { haptics } from "../../lib/haptics";
 import { NavigationPreferencesProvider, useNavigationPreferences } from "../../lib/navigationPreferences";
 import { layout } from "../../lib/theme";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-type IconName = ComponentProps<typeof Ionicons>["name"];
-
-const icon = (name: IconName) => {
-  const TabIcon = ({ color, size }: { color: ColorValue; size: number }) => (
-    <Ionicons
-      name={name}
-      size={size}
-      color={typeof color === "number" ? undefined : color ?? undefined}
-    />
-  );
+const icon = (name: AppIconName) => {
+  const TabIcon = ({ color }: { color: ColorValue }) => <AppIcon name={name} size={22} color={color} />;
   TabIcon.displayName = `TabIcon(${name})`;
   return TabIcon;
 };
@@ -36,6 +29,7 @@ function TabNavigator() {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const desktop = Platform.OS === "web" && width >= layout.desktopBreakpoint;
+  const railWidth = 220;
   const bottom = Math.max(insets.bottom, 8);
   const [loadingTab, setLoadingTab] = useState(false);
   const pendingRoute = useRef<string | null>(null);
@@ -86,11 +80,19 @@ function TabNavigator() {
           tabBarActiveTintColor: C.accent,
           tabBarInactiveTintColor: C.textSecondary,
           tabBarAllowFontScaling: false,
+          tabBarItemStyle: desktop
+            ? undefined
+            : {
+                width: `${100 / order.length}%`,
+                minWidth: 0,
+                alignItems: "center",
+                justifyContent: "center",
+              },
           tabBarStyle: {
             backgroundColor: C.surface,
             ...(desktop
               ? {
-                  width: 220,
+                  width: railWidth,
                   borderRightColor: C.hairline,
                   borderRightWidth: 1,
                   borderTopWidth: 0,
@@ -111,14 +113,15 @@ function TabNavigator() {
       >
         {order.map((name) => {
           const options = {
-            index: { title: "Home", tabBarIcon: icon("home-outline") },
-            transactions: { title: "Transactions", tabBarIcon: icon("list-outline") },
-            add: { title: "Add", tabBarIcon: icon("add-circle-outline") },
-            savings: { title: "Savings", tabBarIcon: icon("wallet-outline") },
-            settings: { title: "Settings", tabBarIcon: icon("settings-outline") },
+            index: { title: "Home", tabBarIcon: icon("home") },
+            transactions: { title: "Transactions", tabBarIcon: icon("transactions") },
+            summary: { title: desktop ? "Spending Summary" : "Summary", tabBarIcon: icon("summary") },
+            add: { title: "Add", tabBarIcon: icon("add") },
+            savings: { title: "Savings", tabBarIcon: icon("savings") },
           }[name];
           return <Tabs.Screen key={name} name={name} options={options} />;
         })}
+        <Tabs.Screen name="settings" options={{ title: "Settings", href: null }} />
       </Tabs>
       {loadingTab && (
         <View
@@ -128,7 +131,7 @@ function TabNavigator() {
             position: "absolute",
             top: 0,
             bottom: desktop ? 0 : 64 + bottom,
-            left: desktop ? 220 : 0,
+            left: desktop ? railWidth : 0,
             right: 0,
             alignItems: "center",
             justifyContent: "center",

@@ -113,10 +113,10 @@ function EntryRow({
               {label}
             </Text>
             {!!sub && <Text style={[s.meta, transaction && s.transactionMeta]}>{sub}</Text>}
-            {!compact && !transaction && item.date && (
+            {!compact && !transaction && !!item.date && (
               <Text style={s.meta}>On {showDate(item.date)}</Text>
             )}
-            {!compact && item.createdAt && (
+            {!compact && !!item.createdAt && (
               <Text style={[s.meta, transaction && s.transactionAddedMeta]} numberOfLines={1}>
                 Added {createdLabel}
               </Text>
@@ -156,8 +156,8 @@ const makeStyles = (C: Palette) =>
       minHeight: 60,
       paddingVertical: 12,
     },
-    transactionRow: { minHeight: 80 },
-    transactionContent: { minHeight: 80, paddingVertical: 14, gap: 8 },
+    transactionRow: { minHeight: 88, alignItems: "center" },
+    transactionContent: { minHeight: 88, paddingVertical: 14, gap: 8 },
     menuButton: {
       width: 40,
       height: 44,
@@ -189,5 +189,5 @@ const makeStyles = (C: Palette) =>
       backgroundColor: C.hairline,
       marginLeft: TILE + 12,
     },
-    transactionDivider: { marginLeft: 52 },
+    transactionDivider: { marginLeft: 60 },
   });

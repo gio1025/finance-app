@@ -2,9 +2,10 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import type { Href } from "expo-router";
 import { createContext, ReactNode, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
-export const NAV_ITEMS = ["index", "transactions", "add", "savings", "settings"] as const;
+export const NAV_ITEMS = ["index", "transactions", "add", "summary", "savings"] as const;
 export type NavItem = (typeof NAV_ITEMS)[number];
 const NAV_ORDER_KEY = "kuripot-navigation-order-v1";
+const LEGACY_SETTINGS = "settings";
 
 export function getNavigationHref(item: NavItem): Href {
   return item === "index" ? "/(tabs)" : `/(tabs)/${item}`;
@@ -12,30 +13,34 @@ export function getNavigationHref(item: NavItem): Href {
 
 function parseNavigationOrder(value: unknown): NavItem[] | null {
   if (!Array.isArray(value)) return null;
-  const previousItems = ["index", "transactions", "add", "settings"] as const;
-  if (
-    value.length === previousItems.length &&
-    previousItems.every((item) => value.includes(item)) &&
-    value.every(
-      (item: unknown) =>
-        typeof item === "string" && previousItems.some((previous) => previous === item)
-    )
-  ) {
+  const previousItems = ["index", "transactions", "add", "savings", LEGACY_SETTINGS] as const;
+  const olderItems = ["index", "transactions", "add", LEGACY_SETTINGS] as const;
+  const validItems = (items: unknown[]): items is NavItem[] =>
+    items.length === NAV_ITEMS.length &&
+    NAV_ITEMS.every((item) => items.includes(item)) &&
+    items.every((item) => typeof item === "string" && NAV_ITEMS.includes(item as NavItem));
+
+  if (value.length === NAV_ITEMS.length + 1 && value.includes(LEGACY_SETTINGS)) {
+    const legacyDefault = ["index", "transactions", "summary", "add", "savings", LEGACY_SETTINGS];
+    if (legacyDefault.every((item, index) => value[index] === item)) return [...NAV_ITEMS];
+    const visible = value.filter((item) => item !== LEGACY_SETTINGS);
+    return validItems(visible) ? visible : null;
+  }
+  if (value.length === previousItems.length && previousItems.every((item) => value.includes(item))) {
     const oldOrder = value as (typeof previousItems)[number][];
-    const settingsIndex = oldOrder.indexOf("settings");
-    const next: NavItem[] = [...oldOrder];
-    next.splice(settingsIndex < 0 ? next.length : settingsIndex, 0, "savings");
-    return next;
+    const settingsIndex = oldOrder.indexOf(LEGACY_SETTINGS);
+    const next: NavItem[] = oldOrder.filter((item) => item !== LEGACY_SETTINGS) as NavItem[];
+    next.splice(settingsIndex < 0 ? next.length : Math.min(settingsIndex, next.length), 0, "summary");
+    return validItems(next) ? next : null;
   }
-  if (
-    value.length === NAV_ITEMS.length &&
-    NAV_ITEMS.every((item) => value.includes(item)) &&
-    value.every(
-      (item: unknown) => typeof item === "string" && NAV_ITEMS.some((navItem) => navItem === item)
-    )
-  ) {
-    return value as NavItem[];
+  if (value.length === olderItems.length && olderItems.every((item) => value.includes(item))) {
+    const oldOrder = value as (typeof olderItems)[number][];
+    const settingsIndex = oldOrder.indexOf(LEGACY_SETTINGS);
+    const next: NavItem[] = oldOrder.filter((item) => item !== LEGACY_SETTINGS) as NavItem[];
+    next.splice(settingsIndex < 0 ? next.length : Math.min(settingsIndex, next.length), 0, "summary", "savings");
+    return validItems(next) ? next : null;
   }
+  if (validItems(value)) return value;
   return null;
 }
 

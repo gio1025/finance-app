@@ -78,7 +78,6 @@ function Root() {
         <Stack.Protected guard={canUseApp}>
           <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
           <Stack.Screen name="about" options={{ presentation: "modal" }} />
-          <Stack.Screen name="category-management" options={{ presentation: "modal" }} />
           <Stack.Screen name="categories" options={{ presentation: "modal" }} />
           <Stack.Screen name="descriptions" options={{ presentation: "modal" }} />
           <Stack.Screen name="pin" options={{ presentation: "modal" }} />

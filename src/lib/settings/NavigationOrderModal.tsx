@@ -7,9 +7,9 @@ import { layout } from "../theme";
 const NAV_LABELS: Record<NavItem, string> = {
   index: "Home",
   transactions: "Transactions",
+  summary: "Spending summary",
   add: "Add transaction",
   savings: "Savings",
-  settings: "Settings",
 };
 
 interface Props {

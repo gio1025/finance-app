@@ -250,11 +250,31 @@ export async function loadBudgetData(
     return localSnapshot;
   }
 
-  const [entryResult, tagResult, recurringResult, descriptionResult] = await Promise.all([
-    client
+  const entryRows: BudgetSnapshot["entries"] = [];
+  const entryPageSize = 1000;
+  for (let from = 0; ; from += entryPageSize) {
+    const { data, error } = await client
       .from("budget_entries")
       .select("id,type,title,amount,created_at,date,time,tag_id,recurring_id")
-      .eq("user_id", userId),
+      .eq("user_id", userId)
+      .order("id")
+      .range(from, from + entryPageSize - 1);
+    if (error) throw error;
+    entryRows.push(...(data ?? []).map((row) => ({
+      id: row.id,
+      type: row.type,
+      title: row.title ?? "",
+      amount: Number(row.amount),
+      createdAt: Number(row.created_at),
+      date: row.date,
+      time: row.time ?? undefined,
+      tagId: row.tag_id ?? undefined,
+      recurringId: row.recurring_id ?? undefined,
+    })));
+    if (!data || data.length < entryPageSize) break;
+  }
+
+  const [tagResult, recurringResult, descriptionResult] = await Promise.all([
     client.from("budget_tags").select("id,name,color,kind").eq("user_id", userId),
     client
       .from("budget_recurring")
@@ -267,24 +287,13 @@ export async function loadBudgetData(
       .select("id,name,description_type")
       .eq("user_id", userId),
   ]);
-  if (entryResult.error) throw entryResult.error;
   if (tagResult.error) throw tagResult.error;
   if (recurringResult.error) throw recurringResult.error;
   if (descriptionResult.error) throw descriptionResult.error;
 
   return {
     currency: settings.currency,
-    entries: (entryResult.data ?? []).map((row) => ({
-      id: row.id,
-      type: row.type,
-      title: row.title ?? "",
-      amount: Number(row.amount),
-      createdAt: Number(row.created_at),
-      date: row.date,
-      time: row.time ?? undefined,
-      tagId: row.tag_id ?? undefined,
-      recurringId: row.recurring_id ?? undefined,
-    })),
+    entries: entryRows,
     recurringRules: (recurringResult.data ?? []).map((row) => ({
       id: row.id,
       sourceEntryId: row.source_entry_id,

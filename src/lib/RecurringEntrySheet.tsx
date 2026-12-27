@@ -137,7 +137,7 @@ export default function RecurringEntrySheet({
                 <Text style={[s.endText, endDate && s.endTextSelected]}>Choose date</Text>
               </Pressable>
             </View>
-            {endDate && (
+            {!!endDate && (
               <DateField value={endDate} onChange={setEndDate} />
             )}
             {invalidEndDate && (

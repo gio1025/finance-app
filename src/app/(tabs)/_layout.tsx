@@ -10,7 +10,7 @@ import { layout } from "../../lib/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 const icon = (name: AppIconName) => {
-  const TabIcon = ({ color }: { color: ColorValue }) => <AppIcon name={name} size={22} color={color} />;
+  const TabIcon = ({ color }: { color: ColorValue }) => <AppIcon name={name} size={20} color={color} />;
   TabIcon.displayName = `TabIcon(${name})`;
   return TabIcon;
 };
@@ -99,16 +99,16 @@ function TabNavigator() {
                   paddingHorizontal: 12,
                 }
               : {
-                  borderTopColor: C.hairline,
-                  borderTopWidth: 1,
-                  height: 64 + bottom,
-                  paddingTop: 8,
-                  paddingBottom: bottom,
+                   borderTopColor: C.hairline,
+                   borderTopWidth: 1,
+                   height: 56 + bottom,
+                   paddingTop: 4,
+                   paddingBottom: bottom,
                 }),
           },
           tabBarLabelStyle: desktop
             ? { fontSize: 12, lineHeight: 16, fontWeight: "500" }
-            : { fontSize: 10, lineHeight: 13, fontWeight: "600" },
+             : { fontSize: 9, lineHeight: 12, fontWeight: "600" },
         }}
       >
         {order.map((name) => {
@@ -130,7 +130,7 @@ function TabNavigator() {
           style={{
             position: "absolute",
             top: 0,
-            bottom: desktop ? 0 : 64 + bottom,
+             bottom: desktop ? 0 : 56 + bottom,
             left: desktop ? railWidth : 0,
             right: 0,
             alignItems: "center",
